@@ -455,7 +455,7 @@
       <!-- Chat Input Form -->
       <form id="chat-form" class="flex items-center gap-2">
         <input id="chat-input" type="text" autocomplete="off"
-          placeholder="Log food or exercise (e.g. '2 poached eggs on Vogel toast' or '45m squash 550 kcal')..."
+          placeholder="Log, edit, or remove food/exercise (e.g. '2 eggs on Vogel toast', 'add 100 kcal to walk', 'remove dumplings')..."
           class="flex-1 h-10 px-3.5 rounded-full bg-slate-50 border border-[#E2E8F0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400" />
         <button id="btn-send-chat" type="submit"
           class="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-xs transition shrink-0 flex items-center gap-1.5">
@@ -2616,18 +2616,80 @@
         return new Promise(resolve => setTimeout(resolve, ms));
       }
 
+      function buildAiLogContext() {
+        const selectedDate = state.selectedDate || getLocalDateKey();
+        const todayDate = getLocalDateKey();
+        const recentKeys = getSortedDateKeys()
+          .filter(k => k === selectedDate || ((state.days[k]?.foods?.length || 0) + (state.days[k]?.exercises?.length || 0)) > 0)
+          .slice(0, 4);
+
+        const daysContext = {};
+        for (const k of recentKeys) {
+          const d = state.days[k] || { foods: [], exercises: [] };
+          daysContext[k] = {
+            foods: (d.foods || []).map(f => ({
+              id: f.id,
+              name: f.name,
+              grossKcal: f.grossKcal,
+              netKcal: f.netKcal,
+              protein: f.protein,
+              fat: f.fat,
+              carbs: f.carbs
+            })),
+            exercises: (d.exercises || []).map(ex => ({
+              id: ex.id,
+              name: ex.name,
+              kcal: ex.kcal
+            }))
+          };
+        }
+
+        return {
+          todayDate,
+          selectedDate,
+          days: daysContext
+        };
+      }
+
       async function callGeminiNutritionParser(userPrompt) {
         const apiKey = getActiveApiKey();
         if (!apiKey) {
           throw new Error('NO_API_KEY');
         }
 
-        const systemInstruction = `You are the nutrition and exercise parser for "Daily Energy Buckets" in New Zealand.
-Parse the user's message into structured food items and/or exercise entries.
-Use accurate NZ nutritional values (e.g., Vogel's bread, Anchor trim milk, Zespri kiwifruit, NZ hot-smoked salmon, NZProtein pea isolate, Aunty Dai's dumplings).
-Compute Thermic Effect of Food (TEF): ~25% of protein kcal, ~3% of fat kcal, ~8% of carbs kcal. netKcal = grossKcal - TEF.
-Account for spinach oxalates (discount spinach calcium absorption by 90%).
-Return ONLY valid JSON matching the exact schema.`;
+        const logContext = buildAiLogContext();
+        const systemInstruction = `You are the nutrition and exercise assistant for "Daily Energy Buckets" in New Zealand.
+You can BOTH log new entries AND update, edit, adjust, or delete existing entries in the user's logs.
+
+Rules:
+1. Default date is selectedDate ("${logContext.selectedDate}"). Only set targetDate to a different YYYY-MM-DD if the user explicitly refers to another date (e.g., "yesterday", "today", "Dec 15").
+2. To ADD new items: put them in "foods" / "exercises".
+3. To UPDATE, EDIT, ADJUST, or REPLACE an existing entry: locate its exact "id" in the current logs JSON below and put the FULL updated entry in "foodUpdates" / "exerciseUpdates" with that exact "id" (and "targetDate" if not selectedDate). Do NOT duplicate it in "foods" / "exercises".
+4. To REMOVE or DELETE an existing entry: put its exact "id" in "foodDeletes" / "exerciseDeletes".
+5. Use accurate NZ nutritional values (e.g., Vogel's bread, Anchor trim milk, Zespri kiwifruit, NZ hot-smoked salmon, NZProtein pea isolate, Aunty Dai's dumplings).
+6. Compute Thermic Effect of Food (TEF): ~25% of protein kcal, ~3% of fat kcal, ~8% of carbs kcal. netKcal = grossKcal - TEF.
+7. Account for spinach oxalates (discount spinach calcium absorption by 90%).
+8. Always populate all arrays ("foods", "exercises", "foodUpdates", "foodDeletes", "exerciseUpdates", "exerciseDeletes"), using [] when none apply.
+9. Return ONLY valid JSON matching the exact schema.
+
+Current Logs Context:
+${JSON.stringify(logContext)}`;
+
+        const microSchema = {
+          type: 'OBJECT',
+          properties: {
+            calcium: { type: 'NUMBER' },
+            potassium: { type: 'NUMBER' },
+            magnesium: { type: 'NUMBER' },
+            zinc: { type: 'NUMBER' },
+            iodine: { type: 'NUMBER' },
+            omega3: { type: 'NUMBER' },
+            b12: { type: 'NUMBER' },
+            iron: { type: 'NUMBER' },
+            fibre: { type: 'NUMBER' },
+            sodium: { type: 'NUMBER' }
+          }
+        };
 
         const payload = {
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
@@ -2638,6 +2700,7 @@ Return ONLY valid JSON matching the exact schema.`;
               type: 'OBJECT',
               properties: {
                 replySummary: { type: 'STRING' },
+                targetDate: { type: 'STRING' },
                 foods: {
                   type: 'ARRAY',
                   items: {
@@ -2649,21 +2712,7 @@ Return ONLY valid JSON matching the exact schema.`;
                       protein: { type: 'NUMBER' },
                       fat: { type: 'NUMBER' },
                       carbs: { type: 'NUMBER' },
-                      micros: {
-                        type: 'OBJECT',
-                        properties: {
-                          calcium: { type: 'NUMBER' },
-                          potassium: { type: 'NUMBER' },
-                          magnesium: { type: 'NUMBER' },
-                          zinc: { type: 'NUMBER' },
-                          iodine: { type: 'NUMBER' },
-                          omega3: { type: 'NUMBER' },
-                          b12: { type: 'NUMBER' },
-                          iron: { type: 'NUMBER' },
-                          fibre: { type: 'NUMBER' },
-                          sodium: { type: 'NUMBER' }
-                        }
-                      }
+                      micros: microSchema
                     },
                     required: ['name', 'grossKcal', 'netKcal', 'protein', 'fat', 'carbs']
                   }
@@ -2678,9 +2727,62 @@ Return ONLY valid JSON matching the exact schema.`;
                     },
                     required: ['name', 'kcal']
                   }
+                },
+                foodUpdates: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      id: { type: 'STRING' },
+                      targetDate: { type: 'STRING' },
+                      name: { type: 'STRING' },
+                      grossKcal: { type: 'NUMBER' },
+                      netKcal: { type: 'NUMBER' },
+                      protein: { type: 'NUMBER' },
+                      fat: { type: 'NUMBER' },
+                      carbs: { type: 'NUMBER' },
+                      micros: microSchema
+                    },
+                    required: ['id', 'name', 'grossKcal', 'netKcal', 'protein', 'fat', 'carbs']
+                  }
+                },
+                foodDeletes: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      id: { type: 'STRING' },
+                      targetDate: { type: 'STRING' }
+                    },
+                    required: ['id']
+                  }
+                },
+                exerciseUpdates: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      id: { type: 'STRING' },
+                      targetDate: { type: 'STRING' },
+                      name: { type: 'STRING' },
+                      kcal: { type: 'NUMBER' }
+                    },
+                    required: ['id', 'name', 'kcal']
+                  }
+                },
+                exerciseDeletes: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      id: { type: 'STRING' },
+                      targetDate: { type: 'STRING' }
+                    },
+                    required: ['id']
+                  }
                 }
               },
-              required: ['replySummary', 'foods', 'exercises']
+              required: ['replySummary', 'foods', 'exercises', 'foodUpdates', 'foodDeletes', 'exerciseUpdates', 'exerciseDeletes']
             }
           }
         };
@@ -2741,6 +2843,20 @@ Return ONLY valid JSON matching the exact schema.`;
         throw lastErr || new Error('Request failed');
       }
 
+      function findEntryLocation(kind, id, preferredDateKey) {
+        if (!id) return null;
+        const field = kind === 'food' ? 'foods' : 'exercises';
+        if (preferredDateKey && state.days[preferredDateKey]) {
+          const idx = (state.days[preferredDateKey][field] || []).findIndex(item => item.id === id);
+          if (idx !== -1) return { dateKey: preferredDateKey, idx };
+        }
+        for (const [dateKey, dayObj] of Object.entries(state.days || {})) {
+          const idx = (dayObj[field] || []).findIndex(item => item.id === id);
+          if (idx !== -1) return { dateKey, idx };
+        }
+        return null;
+      }
+
       async function handleChatSubmit(promptText) {
         const trimmed = (promptText || '').trim();
         if (!trimmed) return;
@@ -2750,47 +2866,152 @@ Return ONLY valid JSON matching the exact schema.`;
         sendBtn.disabled = true;
         sendBtn.classList.add('opacity-60');
 
-        showStatus('Analyzing macros, TEF & NZ micronutrients...', { loading: true });
+        showStatus('Analyzing macros, TEF & log updates...', { loading: true });
 
         try {
           const result = await callGeminiNutritionParser(trimmed);
           const foods = Array.isArray(result.foods) ? result.foods : [];
           const exercises = Array.isArray(result.exercises) ? result.exercises : [];
+          const foodUpdates = Array.isArray(result.foodUpdates) ? result.foodUpdates : [];
+          const foodDeletes = Array.isArray(result.foodDeletes) ? result.foodDeletes : [];
+          const exerciseUpdates = Array.isArray(result.exerciseUpdates) ? result.exerciseUpdates : [];
+          const exerciseDeletes = Array.isArray(result.exerciseDeletes) ? result.exerciseDeletes : [];
 
-          if (foods.length === 0 && exercises.length === 0) {
-            throw new Error('Could not detect any food or exercise items. Try adding quantities (e.g. "2 eggs and 1 toast").');
+          const totalRequested = foods.length + exercises.length + foodUpdates.length + foodDeletes.length + exerciseUpdates.length + exerciseDeletes.length;
+          if (totalRequested === 0) {
+            throw new Error('Could not detect any log additions, edits, or removals. Try naming the food or exercise to add/adjust.');
           }
 
-          captureUndo(`AI Log: "${trimmed.slice(0, 28)}"`);
-          ensureDayExists(state.selectedDate);
-          const day = state.days[state.selectedDate];
+          captureUndo(`AI Chat: "${trimmed.slice(0, 28)}"`);
+          const defaultDateKey = (result.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(result.targetDate))
+            ? result.targetDate
+            : state.selectedDate;
+          let activeTouchedDate = null;
+          let appliedCount = 0;
 
-          for (const f of foods) {
-            const gross = Number(f.grossKcal) || 0;
-            const protein = Number(f.protein) || 0;
-            const fat = Number(f.fat) || 0;
-            const carbs = Number(f.carbs) || 0;
-            const net = f.netKcal !== undefined ? Number(f.netKcal) : computeNetKcal(gross, protein, fat, carbs);
-            day.foods.push({
-              id: uid('food'),
+          // 1. Update existing food entries
+          for (const upd of foodUpdates) {
+            const targetKey = (upd.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(upd.targetDate)) ? upd.targetDate : defaultDateKey;
+            const loc = findEntryLocation('food', upd.id, targetKey);
+            if (!loc) continue;
+            const existing = state.days[loc.dateKey].foods[loc.idx];
+            const gross = Number(upd.grossKcal) || 0;
+            const protein = Number(upd.protein) || 0;
+            const fat = Number(upd.fat) || 0;
+            const carbs = Number(upd.carbs) || 0;
+            const net = upd.netKcal !== undefined ? Number(upd.netKcal) : computeNetKcal(gross, protein, fat, carbs);
+            let nextMicros = upd.micros && typeof upd.micros === 'object' ? upd.micros : null;
+            if (!nextMicros) {
+              const oldGross = Number(existing.grossKcal) || 0;
+              if (existing.micros && oldGross > 0 && gross > 0) {
+                const ratio = gross / oldGross;
+                nextMicros = Object.fromEntries(
+                  Object.entries(existing.micros).map(([k, v]) => [k, Math.round((Number(v) || 0) * ratio * 10) / 10])
+                );
+              } else {
+                nextMicros = estimateMicrosFromMacros(upd.name || existing.name, gross, protein, fat, carbs);
+              }
+            }
+            state.days[loc.dateKey].foods[loc.idx] = {
+              ...existing,
               updatedAt: Date.now(),
-              name: f.name || 'Logged Food',
+              name: upd.name || existing.name,
               grossKcal: Math.round(gross * 10) / 10,
               netKcal: Math.round(net * 10) / 10,
               protein: Math.round(protein * 10) / 10,
               fat: Math.round(fat * 10) / 10,
               carbs: Math.round(carbs * 10) / 10,
-              micros: f.micros || estimateMicrosFromMacros(f.name, gross, protein, fat, carbs)
-            });
+              micros: nextMicros
+            };
+            activeTouchedDate = loc.dateKey;
+            appliedCount++;
           }
 
-          for (const ex of exercises) {
-            day.exercises.push({
-              id: uid('ex'),
+          // 2. Delete existing food entries
+          for (const del of foodDeletes) {
+            const targetKey = (del.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(del.targetDate)) ? del.targetDate : defaultDateKey;
+            const loc = findEntryLocation('food', del.id, targetKey);
+            if (!loc) continue;
+            const removed = state.days[loc.dateKey].foods[loc.idx];
+            recordDeletedId(removed.id);
+            state.days[loc.dateKey].foods.splice(loc.idx, 1);
+            activeTouchedDate = loc.dateKey;
+            appliedCount++;
+          }
+
+          // 3. Update existing exercise entries
+          for (const upd of exerciseUpdates) {
+            const targetKey = (upd.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(upd.targetDate)) ? upd.targetDate : defaultDateKey;
+            const loc = findEntryLocation('exercise', upd.id, targetKey);
+            if (!loc) continue;
+            const existing = state.days[loc.dateKey].exercises[loc.idx];
+            state.days[loc.dateKey].exercises[loc.idx] = {
+              ...existing,
               updatedAt: Date.now(),
-              name: ex.name || 'Exercise',
-              kcal: Math.round(Number(ex.kcal) || 0)
-            });
+              name: upd.name || existing.name,
+              kcal: Math.round(Number(upd.kcal) || 0)
+            };
+            activeTouchedDate = loc.dateKey;
+            appliedCount++;
+          }
+
+          // 4. Delete existing exercise entries
+          for (const del of exerciseDeletes) {
+            const targetKey = (del.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(del.targetDate)) ? del.targetDate : defaultDateKey;
+            const loc = findEntryLocation('exercise', del.id, targetKey);
+            if (!loc) continue;
+            const removed = state.days[loc.dateKey].exercises[loc.idx];
+            recordDeletedId(removed.id);
+            state.days[loc.dateKey].exercises.splice(loc.idx, 1);
+            activeTouchedDate = loc.dateKey;
+            appliedCount++;
+          }
+
+          // 5. Add new food and exercise entries
+          if (foods.length > 0 || exercises.length > 0) {
+            ensureDayExists(defaultDateKey);
+            const day = state.days[defaultDateKey];
+
+            for (const f of foods) {
+              const gross = Number(f.grossKcal) || 0;
+              const protein = Number(f.protein) || 0;
+              const fat = Number(f.fat) || 0;
+              const carbs = Number(f.carbs) || 0;
+              const net = f.netKcal !== undefined ? Number(f.netKcal) : computeNetKcal(gross, protein, fat, carbs);
+              day.foods.push({
+                id: uid('food'),
+                updatedAt: Date.now(),
+                name: f.name || 'Logged Food',
+                grossKcal: Math.round(gross * 10) / 10,
+                netKcal: Math.round(net * 10) / 10,
+                protein: Math.round(protein * 10) / 10,
+                fat: Math.round(fat * 10) / 10,
+                carbs: Math.round(carbs * 10) / 10,
+                micros: f.micros || estimateMicrosFromMacros(f.name, gross, protein, fat, carbs)
+              });
+              appliedCount++;
+            }
+
+            for (const ex of exercises) {
+              day.exercises.push({
+                id: uid('ex'),
+                updatedAt: Date.now(),
+                name: ex.name || 'Exercise',
+                kcal: Math.round(Number(ex.kcal) || 0)
+              });
+              appliedCount++;
+            }
+            activeTouchedDate = defaultDateKey;
+          }
+
+          if (appliedCount === 0) {
+            undoSnapshot = null;
+            throw new Error('Could not match that entry ID in your current logs. Try naming the exact item on screen.');
+          }
+
+          if (activeTouchedDate && activeTouchedDate !== state.selectedDate) {
+            ensureDayExists(activeTouchedDate);
+            state.selectedDate = activeTouchedDate;
           }
 
           // Clear input & persisted draft ONLY after valid response is parsed and applied
@@ -2801,7 +3022,7 @@ Return ONLY valid JSON matching the exact schema.`;
 
           saveState();
           renderAll();
-          showStatus(result.replySummary || `Logged ${foods.length} food(s) and ${exercises.length} exercise(s).`, { allowUndo: true });
+          showStatus(result.replySummary || `Applied ${appliedCount} log update(s).`, { allowUndo: true });
         } catch (err) {
           // NEVER clear user's typed text on failure
           if (err.message === 'NO_API_KEY') {
