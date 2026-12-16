@@ -270,7 +270,7 @@
         <div class="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-bold text-slate-900">Logged Foods & Meals</h2>
-            <p class="text-xs text-slate-500">Tap ☆ Save to add any item to Saved Meals · Tap ✕ to delete</p>
+            <p class="text-xs text-slate-500">Tap ☆ Save to add to Saved Meals · Tap ✏️ Edit on saved favourites · Tap ✕ to delete</p>
           </div>
           <button id="btn-manual-food-toggle" type="button"
             class="px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
@@ -1953,7 +1953,10 @@
         tbody.innerHTML = foods.map((item, idx) => {
           const gross = Number(item.grossKcal) || 0;
           const net = item.netKcal !== undefined ? Number(item.netKcal) : computeNetKcal(gross, item.protein, item.fat, item.carbs);
-          const isSaved = state.recipes.some(r => r.name.toLowerCase() === item.name.toLowerCase());
+          const matchedRecipe = state.recipes.find(
+            r => String(r.name || '').trim().toLowerCase() === String(item.name || '').trim().toLowerCase()
+          );
+          const isSaved = Boolean(matchedRecipe);
 
           return `
             <tr class="hover:bg-slate-50/80 transition">
@@ -1971,9 +1974,15 @@
                 <div class="inline-flex items-center gap-1">
                   <button type="button" data-save-food-idx="${idx}"
                     class="px-2 py-1 rounded-full text-[11px] font-bold border transition ${isSaved ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-white hover:bg-slate-100 text-slate-600 border-[#E2E8F0]'}"
-                    title="Save to Saved Meals">
+                    title="${isSaved ? 'Already in Saved Meals' : 'Save to Saved Meals'}">
                     ${isSaved ? '★ Saved' : '☆ Save'}
                   </button>
+                  ${isSaved ? `
+                  <button type="button" data-edit-saved-recipe-id="${escapeAttr(matchedRecipe.id)}"
+                    class="px-2 py-1 rounded-full text-[11px] font-bold border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 transition"
+                    title="Edit saved favourite">
+                    ✏️ Edit
+                  </button>` : ''}
                   <button type="button" data-del-food-idx="${idx}"
                     class="w-7 h-7 rounded-full hover:bg-red-50 text-slate-400 hover:text-red-600 font-bold transition"
                     title="Remove item">
@@ -3471,8 +3480,26 @@ ${JSON.stringify(logContext)}`;
           showStatus(`Added "${name}"`, { allowUndo: true });
         });
 
-        // Food table actions (Save to Saved Meals / Delete)
+        // Food table actions (Save to Saved Meals / Edit Saved Favourite / Delete)
         document.getElementById('food-table-body').addEventListener('click', e => {
+          const editSavedBtn = e.target.closest('[data-edit-saved-recipe-id]');
+          if (editSavedBtn) {
+            const recipeId = editSavedBtn.dataset.editSavedRecipeId;
+            if (!recipeId) return;
+            recipeSearchQuery = '';
+            const searchInp = document.getElementById('recipe-search-input');
+            if (searchInp) searchInp.value = '';
+            editingRecipeId = recipeId;
+            renderSavedMealsModal();
+            document.getElementById('modal-recipes').classList.remove('hidden');
+            requestAnimationFrame(() => {
+              const card = document.querySelector(`[data-recipe-card="${CSS.escape(recipeId)}"]`);
+              if (card) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+              const nameInput = document.getElementById(`edit-name-${recipeId}`);
+              if (nameInput) nameInput.focus();
+            });
+            return;
+          }
           const saveBtn = e.target.closest('[data-save-food-idx]');
           if (saveBtn) {
             const idx = Number(saveBtn.dataset.saveFoodIdx);
