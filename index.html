@@ -1,0 +1,3617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#F8FAFC" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Daily Energy Buckets · NZ Nutrition & Capacity Tracker</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      overflow-x: hidden;
+      min-height: 100dvh;
+    }
+    /* Custom scrollbar for horizontal strips */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Subtle card elevation and crisp hairline borders */
+    .deb-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .deb-pill {
+      border-radius: 9999px;
+      transition: all 0.15s ease;
+    }
+    .deb-pill:active {
+      transform: scale(0.97);
+    }
+    /* Smooth progress bar transitions */
+    .bar-fill {
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    /* Modal backdrop */
+    .modal-backdrop {
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(3px);
+    }
+    /* Spinner animation */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-fast {
+      animation: spin 0.75s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-[#F8FAFC] text-slate-900 antialiased selection:bg-sky-100 selection:text-sky-900">
+
+  <!-- TOP STICKY HEADER -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E2E8F0]">
+    <div class="max-w-5xl mx-auto px-3 sm:px-5 pt-2.5 pb-2">
+      <!-- Brand + Top Right Utility Buttons -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-sm shadow-sm shrink-0">
+            500
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 truncate">Daily Energy Buckets</h1>
+              <span id="sync-badge" class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Local</span>
+            </div>
+            <p class="text-[11px] text-slate-500 truncate">500 kcal buckets · NZ bioavailable nutrition</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-open-recipes" type="button"
+            class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] transition">
+            <span>📖</span>
+            <span class="hidden sm:inline">Saved Meals</span>
+            <span id="saved-meals-count-badge" class="px-1.5 py-0.2 rounded-full bg-slate-200/80 text-slate-700 text-[10px] font-bold">0</span>
+          </button>
+          <button id="btn-header-save-copy" type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition"
+            title="Save self-contained HTML directly to your macOS Applications folder (overwrites in place once linked)">
+            <span>💾</span>
+            <span id="header-save-copy-label">Save Copy</span>
+          </button>
+          <button id="btn-open-settings" type="button"
+            class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] transition">
+            <span>⚙️</span>
+            <span class="hidden xs:inline">Sync</span>
+            <span id="api-key-dot" class="w-2 h-2 rounded-full bg-amber-400" title="API key status"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3 VIEW TABS -->
+      <nav class="grid grid-cols-3 gap-1.5 mt-2.5 p-1 bg-slate-100/90 rounded-full border border-[#E2E8F0]" aria-label="Dashboard views">
+        <button type="button" data-tab="buckets"
+          class="tab-btn deb-pill py-1.5 px-2 text-xs font-bold text-center bg-white text-slate-900 shadow-xs">
+          📊 Daily Buckets
+        </button>
+        <button type="button" data-tab="micros"
+          class="tab-btn deb-pill py-1.5 px-2 text-xs font-semibold text-center text-slate-600 hover:text-slate-900">
+          🧬 Micronutrients
+        </button>
+        <button type="button" data-tab="trends"
+          class="tab-btn deb-pill py-1.5 px-2 text-xs font-semibold text-center text-slate-600 hover:text-slate-900">
+          📈 Long-Term Trends
+        </button>
+      </nav>
+
+      <!-- DATE NAVIGATION BAR WITH EXPLICIT "TODAY" BUTTON -->
+      <div class="flex items-center justify-center flex-wrap gap-1.5 sm:gap-2 mt-2.5 pb-0.5">
+        <!-- Previous Day -->
+        <button id="btn-prev-day" type="button" aria-label="Previous day"
+          class="deb-pill w-9 h-9 flex items-center justify-center bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 shadow-2xs">
+          <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 16 16"><path d="M10.5 2.5L4.5 8l6 5.5V2.5z"/></svg>
+        </button>
+
+        <!-- Date Selector Dropdown -->
+        <div class="relative">
+          <select id="date-select" aria-label="Select logged date"
+            class="appearance-none bg-white border border-[#E2E8F0] hover:border-slate-300 rounded-full pl-3.5 pr-8 h-9 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/30 cursor-pointer">
+          </select>
+          <svg class="w-3.5 h-3.5 text-slate-500 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </div>
+
+        <!-- Next Day -->
+        <button id="btn-next-day" type="button" aria-label="Next day"
+          class="deb-pill w-9 h-9 flex items-center justify-center bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 shadow-2xs">
+          <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 16 16"><path d="M5.5 2.5l6 5.5-6 5.5V2.5z"/></svg>
+        </button>
+
+        <!-- Explicit "Today" Quick-Jump Button -->
+        <button id="btn-jump-today" type="button"
+          class="deb-pill h-9 px-3.5 text-xs sm:text-sm font-bold border transition flex items-center gap-1.5">
+          <span>Today</span>
+        </button>
+
+        <!-- "+ Day" Custom Calendar Picker Trigger -->
+        <button id="btn-add-day" type="button"
+          class="deb-pill h-9 px-3 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold transition">
+          + Day
+        </button>
+      </div>
+
+      <!-- Collapsible Custom Date Picker Drawer -->
+      <div id="custom-date-drawer" class="hidden mt-2 pt-2 border-t border-slate-100 flex items-center justify-center gap-2">
+        <label for="custom-date-input" class="text-xs font-semibold text-slate-600">Jump / Create Date:</label>
+        <input id="custom-date-input" type="date"
+          class="h-8 px-2.5 rounded-lg border border-[#E2E8F0] text-xs font-medium text-slate-800 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30" />
+        <button id="btn-confirm-custom-date" type="button"
+          class="h-8 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold">
+          Go
+        </button>
+        <button id="btn-cancel-custom-date" type="button"
+          class="h-8 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold">
+          ✕
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT AREA (padded at bottom for fixed Quick-Add + Chat Dock) -->
+  <main class="max-w-5xl mx-auto px-3 sm:px-5 pt-4 pb-44 space-y-4">
+
+    <!-- ==================== TAB 1: DAILY BUCKETS ==================== -->
+    <section id="view-buckets" class="space-y-4">
+      <!-- 4 KPI CARDS -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+        <!-- KPI 1: Net Food Absorbed -->
+        <div class="deb-card p-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Net Food</span>
+            <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">Post-TEF</span>
+          </div>
+          <div id="kpi-net-food" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">0 kcal</div>
+          <div id="kpi-gross-tef" class="text-[11px] text-slate-500 mt-0.5">Gross 0 · TEF 0 kcal</div>
+        </div>
+
+        <!-- KPI 2: Total Energy Capacity -->
+        <div class="deb-card p-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Energy Capacity</span>
+            <span class="text-xs font-bold text-sky-600 bg-sky-50 px-2 py-0.5 rounded-full">3 + Ex</span>
+          </div>
+          <div id="kpi-capacity" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">1,500 kcal</div>
+          <div id="kpi-capacity-sub" class="text-[11px] text-slate-500 mt-0.5">1,500 base + 0 exercise</div>
+        </div>
+
+        <!-- KPI 3: Remaining / Balance -->
+        <div class="deb-card p-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Remaining</span>
+            <span id="kpi-balance-badge" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">In Deficit</span>
+          </div>
+          <div id="kpi-remaining" class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1">1,500 kcal</div>
+          <div id="kpi-buckets-count" class="text-[11px] text-slate-500 mt-0.5">3.00 buckets open</div>
+        </div>
+
+        <!-- KPI 4: Protein Intake -->
+        <div class="deb-card p-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Protein</span>
+            <span id="kpi-protein-badge" class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">150–180g</span>
+          </div>
+          <div id="kpi-protein" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">0.0 g</div>
+          <div id="kpi-protein-sub" class="text-[11px] text-slate-500 mt-0.5">0% of 150g floor</div>
+        </div>
+      </div>
+
+      <!-- 500 KCAL ENERGY BUCKETS VISUALIZER + MACRO ENERGY SPLIT -->
+      <div class="deb-card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">500 kcal Energy Buckets</h2>
+            <p class="text-xs text-slate-500">3 baseline buckets (1,500 kcal) + unlocked exercise buckets · Green = absorbed, Blue = open, Red = overflow</p>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-semibold text-slate-600">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#16A34A] inline-block"></span>Filled</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#0284C7] inline-block"></span>Unlocked</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-[#EF4444] inline-block"></span>Overflow</span>
+          </div>
+        </div>
+
+        <!-- Read-only SVG Bucket Chart (zero hover popups) -->
+        <div id="bucket-svg-container" class="w-full overflow-x-auto no-scrollbar"></div>
+
+        <!-- Macro Energy Split Bar -->
+        <div class="mt-4 pt-3 border-t border-slate-100">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="font-semibold text-slate-700">Macro Energy Split (Gross)</span>
+            <span id="macro-summary-text" class="text-slate-500 font-medium">P: 0g · F: 0g · C: 0g</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden flex">
+            <div id="macro-bar-p" class="bg-emerald-600 h-full bar-fill" style="width: 33%"></div>
+            <div id="macro-bar-f" class="bg-amber-400 h-full bar-fill" style="width: 33%"></div>
+            <div id="macro-bar-c" class="bg-sky-500 h-full bar-fill" style="width: 34%"></div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-slate-500 mt-1.5">
+            <span id="macro-pct-p" class="font-semibold text-emerald-700">Protein 0%</span>
+            <span id="macro-pct-f" class="font-semibold text-amber-700">Fat 0%</span>
+            <span id="macro-pct-c" class="font-semibold text-sky-700">Carbs 0%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOGGED FOODS & MEALS TABLE -->
+      <div class="deb-card overflow-hidden">
+        <div class="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Logged Foods & Meals</h2>
+            <p class="text-xs text-slate-500">Tap ☆ Save to add any item to Saved Meals · Tap ✕ to delete</p>
+          </div>
+          <button id="btn-manual-food-toggle" type="button"
+            class="px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
+            + Manual Entry
+          </button>
+        </div>
+
+        <!-- Inline Manual Food Entry Form -->
+        <form id="manual-food-form" class="hidden p-3.5 bg-slate-50 border-b border-[#E2E8F0] grid grid-cols-2 sm:grid-cols-6 gap-2">
+          <input id="mf-name" type="text" placeholder="Food / meal name" required
+            class="col-span-2 sm:col-span-2 px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+          <input id="mf-gross" type="number" step="0.1" placeholder="Gross kcal" required
+            class="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+          <input id="mf-protein" type="number" step="0.1" placeholder="Protein (g)" required
+            class="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+          <input id="mf-fat" type="number" step="0.1" placeholder="Fat (g)" value="0"
+            class="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+          <input id="mf-carbs" type="number" step="0.1" placeholder="Carbs (g)" value="0"
+            class="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+          <div class="col-span-2 sm:col-span-6 flex items-center justify-end gap-2 pt-1">
+            <button type="button" id="btn-cancel-manual-food" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200">Cancel</button>
+            <button type="submit" class="px-3.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Add Item</button>
+          </div>
+        </form>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[#E2E8F0] bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-2.5 px-3.5">Meal / Food</th>
+                <th class="py-2.5 px-2 text-right">Gross</th>
+                <th class="py-2.5 px-2 text-right">Net</th>
+                <th class="py-2.5 px-2 text-right">P / F / C</th>
+                <th class="py-2.5 px-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="food-table-body" class="divide-y divide-slate-100 text-xs">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- EXERCISE & UNLOCKED BUCKETS LIST -->
+      <div class="deb-card overflow-hidden">
+        <div class="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Exercise & Unlocked Buckets</h2>
+            <p class="text-xs text-slate-500">Active kcal burned unlocks extra energy capacity above 1,500 kcal</p>
+          </div>
+          <button id="btn-manual-ex-toggle" type="button"
+            class="px-3 py-1.5 rounded-full text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition">
+            + Add Exercise
+          </button>
+        </div>
+
+        <!-- Inline Manual Exercise Entry Form -->
+        <form id="manual-ex-form" class="hidden p-3.5 bg-slate-50 border-b border-[#E2E8F0] flex flex-wrap items-center gap-2">
+          <input id="me-name" type="text" placeholder="Activity (e.g. Squash 60m, Cycle commute)" required
+            class="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+          <input id="me-kcal" type="number" step="1" placeholder="Active kcal" required
+            class="w-28 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+          <button type="button" id="btn-cancel-manual-ex" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200">Cancel</button>
+          <button type="submit" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white">Add</button>
+        </form>
+
+        <div id="exercise-list-body" class="divide-y divide-slate-100 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: MICRONUTRIENTS ==================== -->
+    <section id="view-micros" class="hidden space-y-4">
+      <div class="deb-card p-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">NZ Bioavailable Micronutrient RDI Tracker</h2>
+            <p class="text-xs text-slate-500">Adjusted for spinach oxalates & phytate-offset supplement timing (NZ/AU Adult Male RDI)</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Scope Selector -->
+            <div class="inline-flex rounded-full bg-slate-100 p-0.5 border border-[#E2E8F0]">
+              <button type="button" data-micro-scope="day" class="micro-scope-btn px-2.5 py-1 rounded-full text-xs font-bold bg-white text-slate-900 shadow-2xs">Selected Day</button>
+              <button type="button" data-micro-scope="7d" class="micro-scope-btn px-2.5 py-1 rounded-full text-xs font-semibold text-slate-600">7-Day Avg</button>
+              <button type="button" data-micro-scope="all" class="micro-scope-btn px-2.5 py-1 rounded-full text-xs font-semibold text-slate-600">All-Time Avg</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daily Supplement Stack Toggle -->
+        <div class="mt-3 p-3 rounded-xl bg-sky-50/70 border border-sky-200/80 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold text-slate-900">Daily Zinc (15 mg) + Magnesium Glycinate (160 mg) Stack</div>
+            <div class="text-[11px] text-slate-600">Taken offset from morning oat/seed smoothie & each other (+25 mcg Selenium, +300 mg Vit C)</div>
+          </div>
+          <label class="inline-flex items-center cursor-pointer shrink-0">
+            <input id="toggle-supp-stack" type="checkbox" class="sr-only peer" checked />
+            <div class="w-10 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-emerald-600"></div>
+          </label>
+        </div>
+
+        <!-- 10 Micronutrient Bars -->
+        <div id="micro-bars-container" class="mt-4 space-y-3.5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: LONG-TERM TRENDS ==================== -->
+    <section id="view-trends" class="hidden space-y-4">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="deb-card p-3.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Avg Net Food</div>
+          <div id="trend-avg-net" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">0 kcal</div>
+          <div class="text-[11px] text-slate-500">Across logged days</div>
+        </div>
+        <div class="deb-card p-3.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Avg Capacity</div>
+          <div id="trend-avg-cap" class="text-lg sm:text-xl font-extrabold text-sky-600 mt-1">1,500 kcal</div>
+          <div class="text-[11px] text-slate-500">1,500 base + exercise</div>
+        </div>
+        <div class="deb-card p-3.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Avg Daily Deficit</div>
+          <div id="trend-avg-deficit" class="text-lg sm:text-xl font-extrabold text-emerald-600 mt-1">0 kcal</div>
+          <div class="text-[11px] text-slate-500">Capacity minus net food</div>
+        </div>
+        <div class="deb-card p-3.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Avg Protein</div>
+          <div id="trend-avg-protein" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">0 g</div>
+          <div class="text-[11px] text-slate-500">Target: 150–180 g/day</div>
+        </div>
+      </div>
+
+      <!-- Chart 1: Net Food vs Dynamic Capacity -->
+      <div class="deb-card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Net Food Absorbed vs. Dynamic Energy Capacity</h2>
+            <p class="text-xs text-slate-500">Green bars = Net Food · Blue dashed line = Dynamic Capacity (1,500 + Exercise)</p>
+          </div>
+        </div>
+        <div id="trend-energy-chart" class="w-full overflow-x-auto"></div>
+      </div>
+
+      <!-- Chart 2: Daily Protein vs 150-180g Target Band -->
+      <div class="deb-card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Daily Protein Intake vs. 150–180g Target Band</h2>
+            <p class="text-xs text-slate-500">Shaded emerald zone = 150–180g muscle-retention target window</p>
+          </div>
+        </div>
+        <div id="trend-protein-chart" class="w-full overflow-x-auto"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FIXED BOTTOM QUICK-ADD STRIP + RESILIENT GEMINI CHAT DOCK -->
+  <div id="chat-dock" class="fixed left-0 right-0 bottom-0 z-30 bg-white/95 backdrop-blur border-t border-[#E2E8F0] shadow-[0_-4px_20px_rgba(15,23,42,0.05)]">
+    <div class="max-w-5xl mx-auto px-3 sm:px-5 pt-2 pb-2.5 space-y-2">
+      <!-- Horizontal Quick-Add Strip (dynamically synced with state.recipes + quick exercise chips) -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <span class="text-[11px] font-bold text-slate-400 shrink-0 mr-0.5">⚡ Quick-Add:</span>
+        <div id="quick-add-strip" class="flex items-center gap-1.5 shrink-0"></div>
+      </div>
+
+      <!-- Status / Undo / Retry Banner -->
+      <div id="chat-status-bar" class="hidden flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-xs bg-slate-100 text-slate-700 border border-[#E2E8F0]">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="chat-status-spinner" class="hidden w-3.5 h-3.5 border-2 border-sky-600 border-t-transparent rounded-full animate-spin-fast shrink-0"></span>
+          <span id="chat-status-text" class="truncate font-medium"></span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-retry-chat" type="button" class="hidden px-2.5 py-0.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px]">
+            ↻ Retry
+          </button>
+          <button id="btn-undo-action" type="button" class="hidden px-2.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-900 text-white font-bold text-[11px]">
+            ↶ Undo
+          </button>
+          <button id="btn-dismiss-status" type="button" class="text-slate-400 hover:text-slate-700 font-bold px-1">✕</button>
+        </div>
+      </div>
+
+      <!-- Chat Input Form -->
+      <form id="chat-form" class="flex items-center gap-2">
+        <input id="chat-input" type="text" autocomplete="off"
+          placeholder="Log food or exercise (e.g. '2 poached eggs on Vogel toast' or '45m squash 550 kcal')..."
+          class="flex-1 h-10 px-3.5 rounded-full bg-slate-50 border border-[#E2E8F0] focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400" />
+        <button id="btn-send-chat" type="submit"
+          class="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-xs transition shrink-0 flex items-center gap-1.5">
+          <span>Log</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/>
+          </svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SAVED MEALS & COMMON COMBINATIONS ==================== -->
+  <div id="modal-recipes" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-2xl max-h-[90dvh] rounded-t-2xl sm:rounded-2xl border border-[#E2E8F0] shadow-xl flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-4 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between gap-2 bg-white">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">📖 Saved Meals & Common Combinations</h3>
+          <p class="text-xs text-slate-500">Add to current day, edit macros/ingredients inline, or remove from list</p>
+        </div>
+        <button id="btn-close-recipes" type="button"
+          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm">
+          ✕
+        </button>
+      </div>
+
+      <!-- Search Filter Bar -->
+      <div class="px-4 py-2.5 bg-slate-50 border-b border-[#E2E8F0]">
+        <input id="recipe-search-input" type="search" placeholder="Search saved meals, shakes, or ingredients..."
+          class="w-full h-9 px-3.5 rounded-full bg-white border border-[#E2E8F0] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/30" />
+      </div>
+
+      <!-- Scrollable List of Saved Meals + Add New Form -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-3">
+        <div id="saved-meals-list" class="space-y-2.5"></div>
+
+        <!-- + Add New Meal / Combination Form -->
+        <div class="pt-3 border-t border-[#E2E8F0]">
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-2.5">+ Add New Meal / Combination</h4>
+          <form id="new-recipe-form" class="p-3.5 rounded-xl bg-slate-50 border border-[#E2E8F0] space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Meal Name *</label>
+                <input id="nr-name" type="text" required placeholder="e.g. Grilled Salmon & Kumara Bowl"
+                  class="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Quick-Add Short Label *</label>
+                <input id="nr-short" type="text" required placeholder="e.g. Salmon Bowl"
+                  class="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Gross kcal *</label>
+                <input id="nr-gross" type="number" step="0.1" required placeholder="540"
+                  class="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Net kcal (auto if blank)</label>
+                <input id="nr-net" type="number" step="0.1" placeholder="Auto TEF"
+                  class="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Protein (g) *</label>
+                <input id="nr-protein" type="number" step="0.1" required placeholder="45"
+                  class="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Fat (g)</label>
+                <input id="nr-fat" type="number" step="0.1" value="0"
+                  class="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Carbs (g)</label>
+                <input id="nr-carbs" type="number" step="0.1" value="0"
+                  class="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Ingredients / Portion Notes</label>
+              <input id="nr-notes" type="text" placeholder="e.g. 150g NZ salmon, 150g orange kumara, 100g bok choy"
+                class="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium" />
+            </div>
+
+            <div class="flex justify-end">
+              <button type="submit"
+                class="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs">
+                + Save to List
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SETTINGS & MULTI-DEVICE SYNC ==================== -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-xl max-h-[90dvh] rounded-t-2xl sm:rounded-2xl border border-[#E2E8F0] shadow-xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">⚙️ Gemini AI & Multi-Device Sync</h3>
+          <p class="text-xs text-slate-500">Canonical storage · API Key testing · GitHub Gist Sync · Standalone Export</p>
+        </div>
+        <button id="btn-close-settings" type="button"
+          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm">
+          ✕
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+        <!-- Gemini API Key Section -->
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-[#E2E8F0] space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-slate-900">1. Gemini API Key</span>
+            <span id="api-test-status" class="text-[11px] font-semibold text-slate-500">Ready</span>
+          </div>
+          <p class="text-[11px] text-slate-600">Powers natural-language meal & exercise logging with automatic TEF and NZ micronutrient estimation.</p>
+          <div class="flex items-center gap-1.5">
+            <input id="settings-api-key" type="password" placeholder="AIzaSy..."
+              class="flex-1 h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs font-mono" />
+            <button id="btn-toggle-key-vis" type="button"
+              class="h-9 px-2.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-100 font-semibold text-slate-700">
+              👁️ Show
+            </button>
+            <button id="btn-test-api-key" type="button"
+              class="h-9 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold">
+              🧪 Test
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Gemini Model</label>
+              <select id="settings-model"
+                class="w-full h-8 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium">
+                <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Baseline Daily Capacity (kcal)</label>
+              <input id="settings-base-kcal" type="number" min="500" step="50" value="1500"
+                class="w-full h-8 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-mono" />
+            </div>
+          </div>
+        </div>
+
+        <!-- GitHub Gist Multi-Device Auto-Sync -->
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-[#E2E8F0] space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-slate-900">2. GitHub Gist Cloud Sync &amp; Backups</span>
+            <span id="gist-sync-status" class="text-[11px] font-semibold text-slate-500">Not configured</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">GitHub Personal Access Token (gist scope)</label>
+              <input id="settings-gist-token" type="password" placeholder="ghp_..."
+                class="w-full h-8 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-mono" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Gist ID (auto-created if blank)</label>
+              <input id="settings-gist-id" type="text" placeholder="Optional existing Gist ID"
+                class="w-full h-8 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-mono" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Phone Web App URL (for #sync= / #pair= links)</label>
+            <input id="settings-hosted-url" type="url" placeholder="https://adamhermans1995.github.io/food-tracker/"
+              class="w-full h-8 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-mono" />
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <button id="btn-gist-push" type="button"
+              class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs">
+              ⬆ Push to Gist
+            </button>
+            <button id="btn-gist-pull" type="button"
+              class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] font-bold text-xs">
+              ⬇ Pull from Gist
+            </button>
+            <button id="btn-copy-sync-link" type="button"
+              class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs"
+              title="Copies a short link with your API key & Gist sync settings to open on your phone">
+              📱 Copy Phone Sync Link
+            </button>
+            <button id="btn-copy-pair-link" type="button"
+              class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] font-semibold text-xs">
+              🔗 Copy Full #pair= Link
+            </button>
+            <button id="btn-save-html-copy" type="button"
+              class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] font-semibold text-xs">
+              📄 Download HTML Snapshot
+            </button>
+            <button id="btn-export-json" type="button"
+              class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] font-semibold text-xs">
+              ⬇ Export JSON
+            </button>
+            <label class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] font-semibold text-xs cursor-pointer">
+              ⬆ Import JSON
+              <input id="input-import-json" type="file" accept="application/json,.json" class="hidden" />
+            </label>
+          </div>
+        </div>
+        <!-- Self-Contained HTML Snapshot / Backup -->
+        <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="font-extrabold text-slate-900">3. Direct macOS Applications Folder Save (Self-Contained HTML)</span>
+              <p class="text-[11px] text-slate-600 mt-0.5">Links directly to <code class="px-1 py-0.5 rounded bg-white border border-emerald-200 font-mono text-[10px]">/Applications/daily_energy_buckets.html</code> using the File System Access API so every click of <strong>💾 Save Copy</strong> overwrites your app in place with all logs, API keys &amp; supplements baked in.</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-white border border-emerald-200">
+            <div class="text-[11px]">
+              <span class="font-bold text-slate-700">Linked Target: </span>
+              <span id="fs-handle-status" class="font-mono text-emerald-700 font-semibold">Not linked yet (will prompt for /Applications on first save)</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-choose-apps-file" type="button"
+                class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">
+                📁 Link /Applications File
+              </button>
+              <button id="btn-clear-apps-file" type="button"
+                class="hidden px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs">
+                Unlink
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <span class="text-[11px] text-slate-500">Auto-overwrite linked file on state change (when permission active):</span>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold text-slate-700">
+              <input id="settings-auto-save-file" type="checkbox" class="w-3.5 h-3.5 rounded accent-emerald-600" />
+              <span>Auto-save to linked file</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex justify-end pt-1">
+          <button id="btn-save-settings" type="button"
+            class="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs">
+            Save Settings
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EMBEDDED STATE SNAPSHOT PLACEHOLDER FOR SELF-CONTAINED HTML EXPORT -->
+  <script id="deb-embedded-snapshot" type="application/json">null</script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONSTANTS, STORAGE KEYS & DATE HELPERS
+      // =========================================================================
+      const CANONICAL_KEY = 'daily_energy_buckets_canonical_v1';
+      const LEGACY_STATE_KEYS = [
+        'deb_app_state_v5',
+        'deb_app_state_v4',
+        'deb_app_state_v3',
+        'deb_app_state_v2',
+        'deb_state'
+      ];
+      const LEGACY_API_KEYS = [
+        'daily_energy_buckets_api_key',
+        'gemini_api_key'
+      ];
+      const DRAFT_KEY = 'deb_chat_draft_v1';
+      const BASE_CAPACITY_KCAL = 1500;
+      const BUCKET_SIZE_KCAL = 500;
+
+      // Local YYYY-MM-DD key using device local timezone
+      function getLocalDateKey(dateObj = new Date()) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      // Parse YYYY-MM-DD safely in local time
+      function parseLocalDateKey(key) {
+        const [y, m, d] = key.split('-').map(Number);
+        return new Date(y, (m || 1) - 1, d || 1);
+      }
+
+      // Format date for dropdown e.g. "Today · Wed, Dec 16" or "Tue, Dec 15"
+      function formatDateDisplay(dateKey) {
+        const todayKey = getLocalDateKey();
+        const dt = parseLocalDateKey(dateKey);
+        const weekday = dt.toLocaleDateString('en-NZ', { weekday: 'short' });
+        const month = dt.toLocaleDateString('en-NZ', { month: 'short' });
+        const day = dt.getDate();
+        const base = `${weekday}, ${month} ${day}`;
+        return dateKey === todayKey ? `Today · ${base}` : base;
+      }
+
+      function uid(prefix = 'id') {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      // Calculate Thermic Effect of Food (TEF): ~25% protein, ~3% fat, ~8% carbs
+      function computeNetKcal(gross, protein, fat, carbs) {
+        const g = Number(gross) || 0;
+        const p = Number(protein) || 0;
+        const f = Number(fat) || 0;
+        const c = Number(carbs) || 0;
+        const tef = (p * 4 * 0.25) + (f * 9 * 0.03) + (c * 4 * 0.08);
+        const net = Math.max(0, g - tef);
+        return Math.round(net * 10) / 10;
+      }
+
+      // =========================================================================
+      // 2. PRE-SEEDED NZ SAVED MEALS & DEC 5–15, 2026 LOGS
+      // =========================================================================
+      const DEFAULT_RECIPES = [
+        {
+          id: 'rec_morning_smoothie',
+          name: 'Morning Functional Smoothie (Pea Isolate, Spinach, Seeds & Cacao)',
+          shortLabel: 'Morning Smoothie',
+          grossKcal: 597.5,
+          netKcal: 512.8,
+          protein: 54.2,
+          fat: 21.4,
+          carbs: 46.8,
+          notes: '2 scoops NZProtein pea isolate, 100g baby spinach, 250ml lite soy/trim milk, 10g cacao, 10g pumpkin/chia/linseed, 20g oats',
+          micros: { calcium: 340, potassium: 1120, magnesium: 165, zinc: 3.1, iodine: 38, omega3: 0, b12: 1.1, iron: 6.4, fibre: 13.5, sodium: 410 }
+        },
+        {
+          id: 'rec_pea_oat_shake',
+          name: 'Oat Milk & NZProtein Pea Isolate Shake',
+          shortLabel: 'Pea Shake',
+          grossKcal: 196.5,
+          netKcal: 167.2,
+          protein: 24.5,
+          fat: 4.2,
+          carbs: 15.0,
+          notes: '1 scoop NZProtein pea isolate + 200ml calcium-fortified oat milk',
+          micros: { calcium: 240, potassium: 260, magnesium: 35, zinc: 0.9, iodine: 5, omega3: 0, b12: 0.8, iron: 2.8, fibre: 2.5, sodium: 290 }
+        },
+        {
+          id: 'rec_trim_milk_400',
+          name: '400ml Anchor Trim Milk (Daily Coffee & Tea)',
+          shortLabel: '400ml Trim Milk',
+          grossKcal: 148.0,
+          netKcal: 134.0,
+          protein: 14.8,
+          fat: 0.8,
+          carbs: 20.4,
+          notes: '400ml NZ trim milk across flat whites / tea',
+          micros: { calcium: 580, potassium: 640, magnesium: 44, zinc: 1.6, iodine: 64, omega3: 0, b12: 1.8, iron: 0.1, fibre: 0, sodium: 180 }
+        },
+        {
+          id: 'rec_eggs_vogel',
+          name: '2 Free-Range Eggs on 1 Slice Vogel\'s Toast',
+          shortLabel: '2 Eggs + Vogel',
+          grossKcal: 265.0,
+          netKcal: 238.0,
+          protein: 17.8,
+          fat: 12.2,
+          carbs: 19.5,
+          notes: '2 size-7 NZ free-range eggs + 1 slice Vogel\'s Sunflower & Barley toast',
+          micros: { calcium: 72, potassium: 195, magnesium: 34, zinc: 1.7, iodine: 44, omega3: 90, b12: 1.1, iron: 2.4, fibre: 3.2, sodium: 310 }
+        },
+        {
+          id: 'rec_smoked_salmon_salad',
+          name: 'NZ Hot-Smoked Salmon, Charred Corn & Bok Choy Salad',
+          shortLabel: 'NZ Salmon Salad',
+          grossKcal: 540.0,
+          netKcal: 472.0,
+          protein: 44.0,
+          fat: 24.0,
+          carbs: 32.0,
+          notes: '150g NZ hot-smoked salmon, sweetcorn cob, courgette, baby bok choy, 1/4 avocado, lemon-tahini yoghurt dressing',
+          micros: { calcium: 230, potassium: 1210, magnesium: 95, zinc: 2.1, iodine: 32, omega3: 1650, b12: 4.2, iron: 2.6, fibre: 7.4, sodium: 620 }
+        },
+        {
+          id: 'rec_soy_ginger_chicken',
+          name: 'Sticky Soy-Ginger Chicken & Charred Bok Choy Bowl',
+          shortLabel: 'Soy-Ginger Chicken',
+          grossKcal: 570.0,
+          netKcal: 502.0,
+          protein: 48.0,
+          fat: 15.0,
+          carbs: 56.0,
+          notes: '200g skinless chicken breast, 2 heads baby bok choy, frozen peas, jasmine rice, soy-ginger glaze',
+          micros: { calcium: 185, potassium: 940, magnesium: 78, zinc: 2.4, iodine: 18, omega3: 60, b12: 0.7, iron: 2.9, fibre: 5.5, sodium: 740 }
+        },
+        {
+          id: 'rec_tofu_edamame_poke',
+          name: 'Crispy Calcium-Set Tofu & Edamame Poke Bowl',
+          shortLabel: 'Tofu Edamame Poke',
+          grossKcal: 595.0,
+          netKcal: 534.0,
+          protein: 42.0,
+          fat: 23.0,
+          carbs: 54.0,
+          notes: '180g Tonzu calcium-set firm tofu, 1 cup shelled edamame, brown rice, 1/4 avocado, peanut-lime dressing',
+          micros: { calcium: 410, potassium: 1080, magnesium: 135, zinc: 2.8, iodine: 14, omega3: 0, b12: 0, iron: 5.4, fibre: 10.2, sodium: 590 }
+        },
+        {
+          id: 'rec_pink_salmon_cakes',
+          name: 'Crispy Pink Salmon (with Bones) & Orange Kūmara Cakes',
+          shortLabel: 'Salmon Kūmara Cakes',
+          grossKcal: 555.0,
+          netKcal: 492.0,
+          protein: 44.0,
+          fat: 18.0,
+          carbs: 50.0,
+          notes: '180g canned pink salmon mashed with soft bones, 150g NZ orange kūmara, cabbage & radish slaw',
+          micros: { calcium: 340, potassium: 1150, magnesium: 72, zinc: 1.9, iodine: 48, omega3: 1350, b12: 4.8, iron: 2.1, fibre: 6.1, sodium: 560 }
+        },
+        {
+          id: 'rec_aunty_dais_dumplings',
+          name: 'Aunty Dai\'s Pork & Chive Dumplings (6 pcs)',
+          shortLabel: '6 Dumplings',
+          grossKcal: 390.0,
+          netKcal: 358.0,
+          protein: 18.0,
+          fat: 13.5,
+          carbs: 48.0,
+          notes: '6 pan-fried/boiled Aunty Dai\'s dumplings (65 gross / 60 net kcal each)',
+          micros: { calcium: 24, potassium: 190, magnesium: 22, zinc: 1.5, iodine: 8, omega3: 20, b12: 0.6, iron: 1.8, fibre: 2.1, sodium: 690 }
+        },
+        {
+          id: 'rec_kiwi_fruit_snack',
+          name: 'NZ Gold Kiwifruit & Banana Post-Court Snack',
+          shortLabel: 'Kiwi + Banana',
+          grossKcal: 165.0,
+          netKcal: 152.0,
+          protein: 2.2,
+          fat: 0.7,
+          carbs: 39.0,
+          notes: '1 Zespri SunGold kiwifruit + 1 medium banana',
+          micros: { calcium: 34, potassium: 710, magnesium: 46, zinc: 0.3, iodine: 2, omega3: 0, b12: 0, iron: 0.6, fibre: 4.8, sodium: 4 }
+        }
+      ];
+
+      function buildPreSeededDays() {
+        return {
+          '2026-12-05': {
+            date: '2026-12-05',
+            foods: [
+              { id: 'f_1205_1', name: 'Morning Functional Smoothie (Pea Isolate, Spinach, Seeds & Cacao)', grossKcal: 597.5, netKcal: 512.8, protein: 54.2, fat: 21.4, carbs: 46.8, micros: { calcium: 340, potassium: 1120, magnesium: 165, zinc: 3.1, iodine: 38, omega3: 0, b12: 1.1, iron: 6.4, fibre: 13.5, sodium: 410 } },
+              { id: 'f_1205_2', name: '400ml Anchor Trim Milk', grossKcal: 148.0, netKcal: 134.0, protein: 14.8, fat: 0.8, carbs: 20.4, micros: { calcium: 580, potassium: 640, magnesium: 44, zinc: 1.6, iodine: 64, omega3: 0, b12: 1.8, iron: 0.1, fibre: 0, sodium: 180 } },
+              { id: 'f_1205_3', name: 'Chicken & Bok Choy Stir-Fry with Jasmine Rice', grossKcal: 685.0, netKcal: 608.0, protein: 58.0, fat: 19.0, carbs: 66.0, micros: { calcium: 195, potassium: 980, magnesium: 82, zinc: 2.6, iodine: 22, omega3: 50, b12: 0.8, iron: 3.1, fibre: 5.8, sodium: 790 } },
+              { id: 'f_1205_4', name: 'NZ Salmon & Avocado Sushi Pack + Miso', grossKcal: 844.5, netKcal: 758.6, protein: 53.2, fat: 55.0, carbs: 23.4, micros: { calcium: 110, potassium: 640, magnesium: 65, zinc: 1.8, iodine: 85, omega3: 1420, b12: 3.6, iron: 2.2, fibre: 3.4, sodium: 1120 } }
+            ],
+            exercises: []
+          },
+          '2026-12-06': {
+            date: '2026-12-06',
+            foods: [
+              { id: 'f_1206_1', name: 'Morning Functional Smoothie', grossKcal: 597.5, netKcal: 512.8, protein: 54.2, fat: 21.4, carbs: 46.8, micros: { calcium: 340, potassium: 1120, magnesium: 165, zinc: 3.1, iodine: 38, omega3: 0, b12: 1.1, iron: 6.4, fibre: 13.5, sodium: 410 } },
+              { id: 'f_1206_2', name: '3 Free-Range Eggs on Vogel\'s Toast', grossKcal: 365.0, netKcal: 327.0, protein: 24.5, fat: 17.5, carbs: 24.0, micros: { calcium: 98, potassium: 265, magnesium: 40, zinc: 2.3, iodine: 65, omega3: 135, b12: 1.6, iron: 3.2, fibre: 3.5, sodium: 390 } },
+              { id: 'f_1206_3', name: 'Crispy Pink Salmon & Kūmara Cakes with Slaw', grossKcal: 620.0, netKcal: 552.0, protein: 49.0, fat: 21.0, carbs: 55.0, micros: { calcium: 360, potassium: 1220, magnesium: 76, zinc: 2.1, iodine: 52, omega3: 1480, b12: 5.1, iron: 2.3, fibre: 6.5, sodium: 610 } },
+              { id: 'f_1206_4', name: '350ml Trim Milk + Zespri Gold Kiwifruit', grossKcal: 195.0, netKcal: 178.0, protein: 14.0, fat: 1.0, carbs: 32.0, micros: { calcium: 510, potassium: 860, magnesium: 52, zinc: 1.5, iodine: 56, omega3: 0, b12: 1.6, iron: 0.4, fibre: 2.1, sodium: 160 } }
+            ],
+            exercises: [
+              { id: 'e_1206_1', name: 'Sunday Cycle Loop (Auckland Waterfront)', kcal: 520 }
+            ]
+          },
+          '2026-12-07': {
+            date: '2026-12-07',
+            foods: [
+              { id: 'f_1207_1', name: 'Morning Functional Smoothie', grossKcal: 597.5, netKcal: 512.8, protein: 54.2, fat: 21.4, carbs: 46.8, micros: { calcium: 340, potassium: 1120, magnesium: 165, zinc: 3.1, iodine: 38, omega3: 0, b12: 1.1, iron: 6.4, fibre: 13.5, sodium: 410 } },
+              { id: 'f_1207_2', name: 'Cafe Cheese Scone & Flat White (Trim)', grossKcal: 540.0, netKcal: 495.0, protein: 18.5, fat: 22.0, carbs: 64.0, micros: { calcium: 320, potassium: 340, magnesium: 32, zinc: 1.4, iodine: 42, omega3: 0, b12: 0.9, iron: 2.1, fibre: 2.4, sodium: 780 } },
+              { id: 'f_1207_3', name: 'Teriyaki Chicken & Rice Bowl + Dumplings', grossKcal: 1280.0, netKcal: 1142.0, protein: 82.0, fat: 34.0, carbs: 162.0, micros: { calcium: 120, potassium: 890, magnesium: 85, zinc: 3.2, iodine: 24, omega3: 40, b12: 0.9, iron: 4.1, fibre: 5.5, sodium: 1450 } },
+              { id: 'f_1207_4', name: 'Evening Pea Protein Shake + Banana & Toast', grossKcal: 1009.5, netKcal: 909.3, protein: 57.2, fat: 24.3, carbs: 127.4, micros: { calcium: 310, potassium: 1180, magnesium: 110, zinc: 2.1, iodine: 15, omega3: 0, b12: 0.8, iron: 4.5, fibre: 8.8, sodium: 540 } }
+            ],
+            exercises: []
+          },
+          '2026-12-08': {
+            date: '2026-12-08',
+            foods: [
+              { id: 'f_1208_1', name: 'Morning Functional Smoothie', grossKcal: 597.5, netKcal: 512.8, protein: 54.2, fat: 21.4, carbs: 46.8, micros: { calcium: 340, potassium: 1120, magnesium: 165, zinc: 3.1, iodine: 38, omega3: 0, b12: 1.1, iron: 6.4, fibre: 13.5, sodium: 410 } },
+              { id: 'f_1208_2', name: '400ml Anchor Trim Milk', grossKcal: 148.0, netKcal: 134.0, protein: 14.8, fat: 0.8, carbs: 20.4, micros: { calcium: 580, potassium: 640, magnesium: 44, zinc: 1.6, iodine: 64, omega3: 0, b12: 1.8, iron: 0.1, fibre: 0, sodium: 180 } },
+              { id: 'f_1208_3', name: 'NZ Hot-Smoked Salmon, Corn & Bok Choy Salad', grossKcal: 540.0, netKcal: 472.0, protein: 44.0, fat: 24.0, carbs: 32.0, micros: { calcium: 230, potassium: 1210, magnesium: 95, zinc: 2.1, iodine: 32, omega3: 1650, b12: 4.2, iron: 2.6, fibre: 7.4, sodium: 620 } },
+              { id: 'f_1208_4', name: 'Oat Milk & Pea Protein Shake + 2 Eggs', grossKcal: 365.0, netKcal: 318.0, protein: 37.5, fat: 14.2, carbs: 18.0, micros: { calcium: 295, potassium: 400, magnesium: 48, zinc: 2.2, iodine: 48, omega3: 90, b12: 1.9, iron: 4.4, fibre: 2.5, sodium: 420 } }
+            ],
+            exercises: []
+          },
+          '2026-12-09': {
+            date: '2026-12-09',
+            foods: [
+              { id: 'f_1209_1', name: 'Morning Functional Smoothie', grossKcal: 597.5, netKcal: 512.8, protein: 54.2, fat: 21.4, carbs: 46.8, micros: { calcium: 340, potassium: 1120, magnesium: 165, zinc: 3.1, iodine: 38, omega3: 0, b12: 1.1, iron: 6.4, fibre: 13.5, sodium: 410 } },
+              { id: 'f_1209_2', name: '400ml Anchor Trim Milk', grossKcal: 148.0, netKcal: 134.0, protein: 14.8, fat: 0.8, carbs: 20.4, micros: { calcium: 580, potassium: 640, magnesium: 44, zinc: 1.6, iodine: 64, omega3: 0, b12: 1.8, iron: 0.1, fibre: 0, sodium: 180 } },
+              { id: 'f_1209_3', name: 'Sticky Soy-Ginger Chicken & Charred Bok Choy Bowl', grossKcal: 570.0, netKcal: 502.0, protein: 48.0, fat: 15.0, carbs: 56.0, micros: { calcium: 185, potassium: 940, magnesium: 78, zinc: 2.4, iodine: 18, omega3: 60, b12: 0.7, iron: 2.9, fibre: 5.5, sodium: 740 } },
+              { id: 'f_1209_4', name: 'Crispy Calcium-Set Tofu & Edamame Poke', grossKcal: 595.0, netKcal: 534.0, protein: 42.0, fat: 23.0, carbs: 54.0, micros: { calcium: 410, potassium: 1080, magnesium: 135, zinc: 2.8, iodine: 14, omega3: 0, b12: 0, iron: 5.4, fibre: 10.2, sodium: 590 } }
+            ],
+            exercises: [
+              { id: 'e_1209_1', name: 'Competitive Squash (60 mins)', kcal: 650 }
+            ]
+          },
+          '2026-12-10': {
+            date: '2026-12-10',
+            foods: [
+              { id: 'f_1210_1', name: 'Morning Functional Smoothie', grossKcal: 597.5, netKcal: 512.8, protein: 54.2, fat: 21.4, carbs: 46.8, micros: { calcium: 340, potassium: 1120, magnesium: 165, zinc: 3.1, iodine: 38, omega3: 0, b12: 1.1, iron: 6.4, fibre: 13.5, sodium: 410 } },
+              { id: 'f_1210_2', name: '400ml Anchor Trim Milk', grossKcal: 148.0, netKcal: 134.0, protein: 14.8, fat: 0.8, carbs: 20.4, micros: { calcium: 580, potassium: 640, magnesium: 44, zinc: 1.6, iodine: 64, omega3: 0, b12: 1.8, iron: 0.1, fibre: 0, sodium: 180 } },
+              { id: 'f_1210_3', name: 'Pan-Seared NZ Trevally & Smashed Jersey Bennes', grossKcal: 530.0, netKcal: 468.0, protein: 45.0, fat: 13.0, carbs: 54.0, micros: { calcium: 145, potassium: 1190, magnesium: 84, zinc: 1.8, iodine: 58, omega3: 680, b12: 2.9, iron: 1.7, fibre: 4.9, sodium: 480 } },
+              { id: 'f_1210_4', name: 'Oat Milk & Pea Protein Shake + 2 Eggs', grossKcal: 365.0, netKcal: 318.0, protein: 37.5, fat: 14.2, carbs: 18.0, micros: { calcium: 295, potassium: 400, magnesium: 48, zinc: 2.2, iodine: 48, omega3: 90, b12: 1.9, iron: 4.4, fibre: 2.5, sodium: 420 } }
+            ],
+            exercises: []
+          },
+          '2026-12-11': {
+            date: '2026-12-11',
+            foods: [
+              { id: 'f_1211_1', name: 'Morning Functional Smoothie', grossKcal: 597.5, netKcal: 512.8, protein: 54.2, fat: 21.4, carbs: 46.8, micros: { calcium: 340, potassium: 1120, magnesium: 165, zinc: 3.1, iodine: 38, omega3: 0, b12: 1.1, iron: 6.4, fibre: 13.5, sodium: 410 } },
+              { id: 'f_1211_2', name: '400ml Anchor Trim Milk', grossKcal: 148.0, netKcal: 134.0, protein: 14.8, fat: 0.8, carbs: 20.4, micros: { calcium: 580, potassium: 640, magnesium: 44, zinc: 1.6, iodine: 64, omega3: 0, b12: 1.8, iron: 0.1, fibre: 0, sodium: 180 } },
+              { id: 'f_1211_3', name: 'Smoky Paprika Chicken Skewers & Herbed Couscous', grossKcal: 565.0, netKcal: 495.0, protein: 50.0, fat: 17.0, carbs: 48.0, micros: { calcium: 115, potassium: 870, magnesium: 74, zinc: 2.3, iodine: 16, omega3: 45, b12: 0.7, iron: 2.8, fibre: 5.2, sodium: 560 } },
+              { id: 'f_1211_4', name: 'NZ Gold Kiwifruit & Banana Post-Court Snack', grossKcal: 165.0, netKcal: 152.0, protein: 2.2, fat: 0.7, carbs: 39.0, micros: { calcium: 34, potassium: 710, magnesium: 46, zinc: 0.3, iodine: 2, omega3: 0, b12: 0, iron: 0.6, fibre: 4.8, sodium: 4 } },
+              { id: 'f_1211_5', name: 'Oat Milk & NZProtein Pea Isolate Shake', grossKcal: 196.5, netKcal: 167.2, protein: 24.5, fat: 4.2, carbs: 15.0, micros: { calcium: 240, potassium: 260, magnesium: 35, zinc: 0.9, iodine: 5, omega3: 0, b12: 0.8, iron: 2.8, fibre: 2.5, sodium: 290 } }
+            ],
+            exercises: [
+              { id: 'e_1211_1', name: 'Badminton Club Session (75 mins)', kcal: 700 }
+            ]
+          },
+          '2026-12-12': {
+            date: '2026-12-12',
+            foods: [
+              { id: 'f_1212_1', name: 'Morning Functional Smoothie', grossKcal: 597.5, netKcal: 512.8, protein: 54.2, fat: 21.4, carbs: 46.8, micros: { calcium: 340, potassium: 1120, magnesium: 165, zinc: 3.1, iodine: 38, omega3: 0, b12: 1.1, iron: 6.4, fibre: 13.5, sodium: 410 } },
+              { id: 'f_1212_2', name: '2 Free-Range Eggs on 1 Slice Vogel\'s Toast', grossKcal: 265.0, netKcal: 238.0, protein: 17.8, fat: 12.2, carbs: 19.5, micros: { calcium: 72, potassium: 195, magnesium: 34, zinc: 1.7, iodine: 44, omega3: 90, b12: 1.1, iron: 2.4, fibre: 3.2, sodium: 310 } },
+              { id: 'f_1212_3', name: 'Crispy Pink Salmon & Kūmara Cakes with Slaw', grossKcal: 555.0, netKcal: 492.0, protein: 44.0, fat: 18.0, carbs: 50.0, micros: { calcium: 340, potassium: 1150, magnesium: 72, zinc: 1.9, iodine: 48, omega3: 1350, b12: 4.8, iron: 2.1, fibre: 6.1, sodium: 560 } },
+              { id: 'f_1212_4', name: '400ml Anchor Trim Milk', grossKcal: 148.0, netKcal: 134.0, protein: 14.8, fat: 0.8, carbs: 20.4, micros: { calcium: 580, potassium: 640, magnesium: 44, zinc: 1.6, iodine: 64, omega3: 0, b12: 1.8, iron: 0.1, fibre: 0, sodium: 180 } }
+            ],
+            exercises: []
+          },
+          '2026-12-13': {
+            date: '2026-12-13',
+            foods: [
+              { id: 'f_1213_1', name: 'Morning Functional Smoothie', grossKcal: 597.5, netKcal: 512.8, protein: 54.2, fat: 21.4, carbs: 46.8, micros: { calcium: 340, potassium: 1120, magnesium: 165, zinc: 3.1, iodine: 38, omega3: 0, b12: 1.1, iron: 6.4, fibre: 13.5, sodium: 410 } },
+              { id: 'f_1213_2', name: 'Crispy Calcium-Set Tofu & Edamame Poke Bowl', grossKcal: 595.0, netKcal: 534.0, protein: 42.0, fat: 23.0, carbs: 54.0, micros: { calcium: 410, potassium: 1080, magnesium: 135, zinc: 2.8, iodine: 14, omega3: 0, b12: 0, iron: 5.4, fibre: 10.2, sodium: 590 } },
+              { id: 'f_1213_3', name: '400ml Anchor Trim Milk', grossKcal: 148.0, netKcal: 134.0, protein: 14.8, fat: 0.8, carbs: 20.4, micros: { calcium: 580, potassium: 640, magnesium: 44, zinc: 1.6, iodine: 64, omega3: 0, b12: 1.8, iron: 0.1, fibre: 0, sodium: 180 } },
+              { id: 'f_1213_4', name: 'Oat Milk & NZProtein Pea Isolate Shake', grossKcal: 196.5, netKcal: 167.2, protein: 24.5, fat: 4.2, carbs: 15.0, micros: { calcium: 240, potassium: 260, magnesium: 35, zinc: 0.9, iodine: 5, omega3: 0, b12: 0.8, iron: 2.8, fibre: 2.5, sodium: 290 } }
+            ],
+            exercises: [
+              { id: 'e_1213_1', name: 'Cycle Commute & Hills (45 mins)', kcal: 420 }
+            ]
+          },
+          '2026-12-14': {
+            date: '2026-12-14',
+            foods: [
+              { id: 'f_1214_1', name: 'Morning Functional Smoothie', grossKcal: 597.5, netKcal: 512.8, protein: 54.2, fat: 21.4, carbs: 46.8, micros: { calcium: 340, potassium: 1120, magnesium: 165, zinc: 3.1, iodine: 38, omega3: 0, b12: 1.1, iron: 6.4, fibre: 13.5, sodium: 410 } },
+              { id: 'f_1214_2', name: '400ml Anchor Trim Milk', grossKcal: 148.0, netKcal: 134.0, protein: 14.8, fat: 0.8, carbs: 20.4, micros: { calcium: 580, potassium: 640, magnesium: 44, zinc: 1.6, iodine: 64, omega3: 0, b12: 1.8, iron: 0.1, fibre: 0, sodium: 180 } },
+              { id: 'f_1214_3', name: 'NZ Hot-Smoked Salmon, Charred Corn & Bok Choy Salad', grossKcal: 540.0, netKcal: 472.0, protein: 44.0, fat: 24.0, carbs: 32.0, micros: { calcium: 230, potassium: 1210, magnesium: 95, zinc: 2.1, iodine: 32, omega3: 1650, b12: 4.2, iron: 2.6, fibre: 7.4, sodium: 620 } },
+              { id: 'f_1214_4', name: 'Oat Milk & Pea Protein Shake + 2 Eggs', grossKcal: 365.0, netKcal: 318.0, protein: 37.5, fat: 14.2, carbs: 18.0, micros: { calcium: 295, potassium: 400, magnesium: 48, zinc: 2.2, iodine: 48, omega3: 90, b12: 1.9, iron: 4.4, fibre: 2.5, sodium: 420 } }
+            ],
+            exercises: [
+              { id: 'e_1214_1', name: 'Competitive Squash (60 mins)', kcal: 650 }
+            ]
+          },
+          '2026-12-15': {
+            date: '2026-12-15',
+            foods: [
+              {
+                id: 'f_1215_1',
+                name: 'Breakfast Smoothie (Pea Isolate, Spinach, Seeds & Cacao)',
+                grossKcal: 597.5,
+                netKcal: 512.8,
+                protein: 54.2,
+                fat: 21.4,
+                carbs: 46.8,
+                micros: { calcium: 340, potassium: 1120, magnesium: 165, zinc: 3.1, iodine: 38, omega3: 0, b12: 1.1, iron: 6.4, fibre: 13.5, sodium: 410 }
+              },
+              {
+                id: 'f_1215_2',
+                name: 'Ginger-Kiss Biscuit',
+                grossKcal: 180.0,
+                netKcal: 168.8,
+                protein: 2.1,
+                fat: 6.8,
+                carbs: 27.6,
+                micros: { calcium: 18, potassium: 55, magnesium: 10, zinc: 0.2, iodine: 2, omega3: 0, b12: 0.1, iron: 0.8, fibre: 0.9, sodium: 135 }
+              },
+              {
+                id: 'f_1215_3',
+                name: 'Woolworths White Choc & Raspberry Cookie',
+                grossKcal: 245.0,
+                netKcal: 231.5,
+                protein: 2.8,
+                fat: 11.2,
+                carbs: 33.4,
+                micros: { calcium: 28, potassium: 68, magnesium: 12, zinc: 0.3, iodine: 4, omega3: 0, b12: 0.1, iron: 0.9, fibre: 1.1, sodium: 185 }
+              },
+              {
+                id: 'f_1215_4',
+                name: 'Aunty Dai\'s Dumpling (1 pc)',
+                grossKcal: 65.0,
+                netKcal: 60.0,
+                protein: 3.0,
+                fat: 2.3,
+                carbs: 8.0,
+                micros: { calcium: 4, potassium: 32, magnesium: 4, zinc: 0.3, iodine: 1, omega3: 3, b12: 0.1, iron: 0.3, fibre: 0.4, sodium: 115 }
+              },
+              {
+                id: 'f_1215_5',
+                name: 'Oat Milk & Pea Protein Shake',
+                grossKcal: 196.5,
+                netKcal: 167.2,
+                protein: 24.5,
+                fat: 4.2,
+                carbs: 15.0,
+                micros: { calcium: 240, potassium: 260, magnesium: 35, zinc: 0.9, iodine: 5, omega3: 0, b12: 0.8, iron: 2.8, fibre: 2.5, sodium: 290 }
+              },
+              {
+                id: 'f_1215_6',
+                name: 'Banana Bread',
+                grossKcal: 175.0,
+                netKcal: 157.5,
+                protein: 3.4,
+                fat: 6.2,
+                carbs: 26.5,
+                micros: { calcium: 22, potassium: 145, magnesium: 16, zinc: 0.4, iodine: 3, omega3: 0, b12: 0.1, iron: 1.0, fibre: 1.5, sodium: 165 }
+              },
+              {
+                id: 'f_1215_7',
+                name: 'Fresh Apricots (2 whole)',
+                grossKcal: 70.0,
+                netKcal: 64.5,
+                protein: 1.4,
+                fat: 0.4,
+                carbs: 16.0,
+                micros: { calcium: 18, potassium: 365, magnesium: 14, zinc: 0.3, iodine: 0, omega3: 0, b12: 0, iron: 0.6, fibre: 2.8, sodium: 2 }
+              }
+            ],
+            exercises: []
+          }
+        };
+      }
+
+      // =========================================================================
+      // 3. STATE MANAGEMENT, CANONICAL STORAGE & LEGACY MIGRATION
+      // =========================================================================
+      const DEFAULT_HOSTED_URL = 'https://adamhermans1995.github.io/food-tracker/';
+      let state = {
+        selectedDate: getLocalDateKey(),
+        days: {},
+        recipes: [],
+        deletedIds: {},
+        settings: {
+          apiKey: '',
+          model: 'gemini-3-flash-preview',
+          baseKcal: 1500,
+          gistToken: '',
+          gistId: '',
+          hostedUrl: DEFAULT_HOSTED_URL,
+          settingsUpdatedAt: 0,
+          suppStackEnabled: true,
+          autoSaveLinkedFile: false
+        }
+      };
+
+      let activeTab = 'buckets';
+      let microScope = 'day';
+      let editingRecipeId = null;
+      let editingSupplementId = null;
+      let recipeSearchQuery = '';
+      let undoSnapshot = null;
+      let suppUndoSnapshot = null;
+      let lastFailedPrompt = '';
+      let lastFailedSuppPrompt = '';
+      let cachedAppsFileHandle = null;
+      let autoFileSaveTimer = null;
+      let suppChatMessages = [
+        {
+          role: 'assistant',
+          text: 'Ready to adjust your NZ supplement stack (dosages, timing, presets, or absorption checks). Food & exercise logs stay untouched.'
+        }
+      ];
+
+      // =========================================================================
+      // 3B. INDEXEDDB PERSISTENCE FOR MACOS /APPLICATIONS FILE HANDLE
+      // =========================================================================
+      const FS_DB_NAME = 'deb_fs_handles_db_v1';
+      const FS_STORE_NAME = 'handles';
+      const FS_HANDLE_KEY = 'applications_html_handle';
+
+      function openFsHandleDb() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+          const req = indexedDB.open(FS_DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(FS_STORE_NAME)) {
+              db.createObjectStore(FS_STORE_NAME);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function savePersistedFileHandle(handle) {
+        try {
+          const db = await openFsHandleDb();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(FS_STORE_NAME, 'readwrite');
+            tx.objectStore(FS_STORE_NAME).put(handle, FS_HANDLE_KEY);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          cachedAppsFileHandle = handle;
+          updateFsHandleStatusUI();
+        } catch (err) {
+          console.warn('Could not persist file handle in IndexedDB:', err);
+        }
+      }
+
+      async function loadPersistedFileHandle() {
+        try {
+          const db = await openFsHandleDb();
+          const handle = await new Promise((resolve, reject) => {
+            const tx = db.transaction(FS_STORE_NAME, 'readonly');
+            const req = tx.objectStore(FS_STORE_NAME).get(FS_HANDLE_KEY);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+          cachedAppsFileHandle = handle;
+          updateFsHandleStatusUI();
+          return handle;
+        } catch {
+          return null;
+        }
+      }
+
+      async function clearPersistedFileHandle() {
+        try {
+          const db = await openFsHandleDb();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(FS_STORE_NAME, 'readwrite');
+            tx.objectStore(FS_STORE_NAME).delete(FS_HANDLE_KEY);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch {}
+        cachedAppsFileHandle = null;
+        updateFsHandleStatusUI();
+      }
+
+      function updateFsHandleStatusUI() {
+        const statusEl = document.getElementById('fs-handle-status');
+        const clearBtn = document.getElementById('btn-clear-apps-file');
+        const headerLabel = document.getElementById('header-save-copy-label');
+        if (cachedAppsFileHandle && cachedAppsFileHandle.name) {
+          if (statusEl) {
+            statusEl.textContent = `Linked: /Applications/${cachedAppsFileHandle.name} (1-click overwrite active)`;
+          }
+          if (clearBtn) clearBtn.classList.remove('hidden');
+          if (headerLabel) headerLabel.textContent = `Save (${cachedAppsFileHandle.name})`;
+        } else {
+          if (statusEl) {
+            statusEl.textContent = 'Not linked yet (will prompt for /Applications on first save)';
+          }
+          if (clearBtn) clearBtn.classList.add('hidden');
+          if (headerLabel) headerLabel.textContent = 'Save Copy';
+        }
+      }
+
+      function buildSelfContainedHtmlSnapshot() {
+        // Clone current DOM and bake canonical state directly into the HTML so opening from /Applications restores everything immediately
+        const clone = document.documentElement.cloneNode(true);
+        let stateScript = clone.querySelector('#deb-baked-snapshot');
+        if (!stateScript) {
+          stateScript = document.createElement('script');
+          stateScript.id = 'deb-baked-snapshot';
+          clone.querySelector('head').appendChild(stateScript);
+        }
+        const safeJson = JSON.stringify(state).replace(/<\/script/gi, '<\\/script');
+        stateScript.textContent = `window.__DEB_BAKED_STATE__ = ${safeJson};`;
+        return '<!DOCTYPE html>\n' + clone.outerHTML;
+      }
+
+      async function promptAndLinkApplicationsFile() {
+        if (typeof window.showSaveFilePicker !== 'function') {
+          showStatus('Direct folder linking requires Chrome, Edge, or Brave on macOS — falling back to standard download.', { isError: true });
+          return null;
+        }
+        try {
+          const handle = await window.showSaveFilePicker({
+            id: 'deb_macos_applications_target',
+            suggestedName: 'daily_energy_buckets.html',
+            startIn: 'desktop',
+            types: [
+              {
+                description: 'Daily Energy Buckets Standalone HTML App',
+                accept: { 'text/html': ['.html'] }
+              }
+            ]
+          });
+          await savePersistedFileHandle(handle);
+          return handle;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return null;
+          console.warn('showSaveFilePicker error:', err);
+          return null;
+        }
+      }
+
+      async function writeHtmlToFileHandle(handle, htmlContent, requestPermissionIfNeeded = true) {
+        if (!handle) return false;
+        try {
+          let perm = await handle.queryPermission({ mode: 'readwrite' });
+          if (perm !== 'granted' && requestPermissionIfNeeded) {
+            perm = await handle.requestPermission({ mode: 'readwrite' });
+          }
+          if (perm !== 'granted') return false;
+
+          const writable = await handle.createWritable();
+          await writable.write(htmlContent);
+          await writable.close();
+          return true;
+        } catch (err) {
+          console.warn('Direct file overwrite failed:', err);
+          return false;
+        }
+      }
+
+      function triggerStandardHtmlDownload(htmlContent) {
+        if (window.webkit?.messageHandlers?.debApp) {
+          window.webkit.messageHandlers.debApp.postMessage({
+            action: 'saveHtmlSnapshot',
+            filename: 'daily_energy_buckets.html',
+            html: htmlContent
+          });
+          return;
+        }
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'daily_energy_buckets.html';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      }
+
+      async function saveAppToApplicationsFolder(options = {}) {
+        const htmlContent = buildSelfContainedHtmlSnapshot();
+
+        if (window.webkit?.messageHandlers?.debApp) {
+          if (!options.silentAuto) {
+            window.webkit.messageHandlers.debApp.postMessage({
+              action: 'saveHtmlSnapshot',
+              filename: 'daily_energy_buckets.html',
+              html: htmlContent
+            });
+          }
+          return true;
+        }
+
+        // 1. Try existing linked /Applications file handle first
+        let handle = cachedAppsFileHandle || (await loadPersistedFileHandle());
+        if (handle) {
+          const ok = await writeHtmlToFileHandle(handle, htmlContent, !options.silentAuto);
+          if (ok) {
+            if (!options.silentAuto) {
+              showStatus(`✅ Overwrote /Applications/${handle.name} directly in place!`);
+            }
+            return true;
+          }
+        }
+
+        // If this was a background auto-save without user gesture, don't pop a file picker
+        if (options.silentAuto) return false;
+
+        // 2. Prompt user once to pick /Applications/daily_energy_buckets.html
+        if (typeof window.showSaveFilePicker === 'function') {
+          const newHandle = await promptAndLinkApplicationsFile();
+          if (newHandle) {
+            const ok = await writeHtmlToFileHandle(newHandle, htmlContent, true);
+            if (ok) {
+              showStatus(`✅ Saved & linked /Applications/${newHandle.name} — future saves will overwrite directly!`);
+              return true;
+            }
+          }
+        }
+
+        // 3. Fallback standard download if browser doesn't support File System Access API or user cancelled picker
+        triggerStandardHtmlDownload(htmlContent);
+        showStatus('Downloaded self-contained daily_energy_buckets.html (move into /Applications or link via ⚙️ Sync).');
+        return true;
+      }
+
+      function scheduleAutoSaveToLinkedFile() {
+        if (!state?.settings?.autoSaveLinkedFile || !cachedAppsFileHandle) return;
+        clearTimeout(autoFileSaveTimer);
+        autoFileSaveTimer = setTimeout(() => {
+          saveAppToApplicationsFolder({ silentAuto: true });
+        }, 1200);
+      }
+
+      function getActiveApiKey() {
+        const direct = (state.settings && state.settings.apiKey) ? state.settings.apiKey.trim() : '';
+        if (direct) return direct;
+        for (const k of LEGACY_API_KEYS) {
+          try {
+            const v = localStorage.getItem(k);
+            if (v && v.trim()) return v.trim();
+          } catch {}
+        }
+        return '';
+      }
+
+      function getBaseCapacityKcal() {
+        const val = Number(state.settings && state.settings.baseKcal);
+        return Number.isFinite(val) && val >= 500 ? val : BASE_CAPACITY_KCAL;
+      }
+
+      function ensureDayExists(dateKey) {
+        if (!state.days[dateKey]) {
+          state.days[dateKey] = {
+            date: dateKey,
+            foods: [],
+            exercises: []
+          };
+        }
+        if (!Array.isArray(state.days[dateKey].foods)) state.days[dateKey].foods = [];
+        if (!Array.isArray(state.days[dateKey].exercises)) state.days[dateKey].exercises = [];
+      }
+
+      let pairedFromSyncLink = false;
+
+      function recordDeletedId(id) {
+        if (!id) return;
+        if (!state.deletedIds || typeof state.deletedIds !== 'object') {
+          state.deletedIds = {};
+        }
+        state.deletedIds[id] = Date.now();
+      }
+
+      function pruneOldDeletedIds(deletedMap) {
+        const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+        const out = {};
+        for (const [id, ts] of Object.entries(deletedMap || {})) {
+          const num = Number(ts) || 0;
+          if (num >= cutoff) out[id] = num;
+        }
+        return out;
+      }
+
+      function mergeItemArrays(localArr, remoteArr, deletedMap) {
+        const byId = new Map();
+        for (const item of (localArr || [])) {
+          if (!item || typeof item !== 'object') continue;
+          const id = item.id || uid('item');
+          const normalized = item.id ? item : { ...item, id };
+          const delTs = deletedMap[id] || 0;
+          const itemTs = Number(normalized.updatedAt) || 0;
+          if (delTs && delTs >= itemTs) continue;
+          byId.set(id, normalized);
+        }
+        for (const item of (remoteArr || [])) {
+          if (!item || typeof item !== 'object') continue;
+          const id = item.id || uid('item');
+          const normalized = item.id ? item : { ...item, id };
+          const delTs = deletedMap[id] || 0;
+          const remoteTs = Number(normalized.updatedAt) || 0;
+          if (delTs && delTs >= remoteTs) continue;
+          const existing = byId.get(id);
+          if (!existing || remoteTs > (Number(existing.updatedAt) || 0)) {
+            byId.set(id, normalized);
+          }
+        }
+        return Array.from(byId.values());
+      }
+
+      function mergeSyncPayload(remote) {
+        if (!remote || typeof remote !== 'object') return false;
+        const prevSnapshot = JSON.stringify({
+          days: state.days,
+          recipes: state.recipes,
+          deletedIds: state.deletedIds,
+          baseKcal: state.settings.baseKcal,
+          model: state.settings.model,
+          suppStackEnabled: state.settings.suppStackEnabled
+        });
+
+        const mergedDeleted = pruneOldDeletedIds(state.deletedIds);
+        for (const [id, ts] of Object.entries(remote.deletedIds || {})) {
+          const num = Number(ts) || 0;
+          if (num > (mergedDeleted[id] || 0)) {
+            mergedDeleted[id] = num;
+          }
+        }
+        state.deletedIds = pruneOldDeletedIds(mergedDeleted);
+
+        const allDateKeys = new Set([
+          ...Object.keys(state.days || {}),
+          ...Object.keys(remote.days || {})
+        ]);
+        const nextDays = {};
+        for (const dateKey of allDateKeys) {
+          const localDay = (state.days && state.days[dateKey]) || { date: dateKey, foods: [], exercises: [] };
+          const remoteDay = (remote.days && remote.days[dateKey]) || { date: dateKey, foods: [], exercises: [] };
+          nextDays[dateKey] = {
+            date: dateKey,
+            foods: mergeItemArrays(localDay.foods, remoteDay.foods, state.deletedIds),
+            exercises: mergeItemArrays(localDay.exercises, remoteDay.exercises, state.deletedIds)
+          };
+        }
+        state.days = nextDays;
+
+        if (Array.isArray(remote.recipes)) {
+          state.recipes = mergeItemArrays(state.recipes, remote.recipes, state.deletedIds);
+        }
+
+        if (remote.settings && typeof remote.settings === 'object') {
+          const remoteTs = Number(remote.settings.settingsUpdatedAt) || 0;
+          const localTs = Number(state.settings.settingsUpdatedAt) || 0;
+          if (remoteTs > localTs) {
+            if (Number(remote.settings.baseKcal) >= 500) state.settings.baseKcal = Number(remote.settings.baseKcal);
+            if (remote.settings.model) state.settings.model = remote.settings.model;
+            if (typeof remote.settings.suppStackEnabled === 'boolean') {
+              state.settings.suppStackEnabled = remote.settings.suppStackEnabled;
+            }
+            if (remote.settings.hostedUrl) state.settings.hostedUrl = remote.settings.hostedUrl;
+            state.settings.settingsUpdatedAt = remoteTs;
+          }
+        }
+
+        const nextSnapshot = JSON.stringify({
+          days: state.days,
+          recipes: state.recipes,
+          deletedIds: state.deletedIds,
+          baseKcal: state.settings.baseKcal,
+          model: state.settings.model,
+          suppStackEnabled: state.settings.suppStackEnabled
+        });
+        return prevSnapshot !== nextSnapshot;
+      }
+
+      function loadAndMigrateState() {
+        let loaded = null;
+        let syncSettingsOnly = null;
+
+        // 1. Check URL #sync= (compact credentials) or #pair= (full state)
+        if (window.location.hash && window.location.hash.startsWith('#sync=')) {
+          try {
+            const encoded = window.location.hash.slice(6);
+            const jsonStr = decodeURIComponent(escape(atob(encoded)));
+            const pairedSettings = JSON.parse(jsonStr);
+            if (pairedSettings && typeof pairedSettings === 'object') {
+              syncSettingsOnly = pairedSettings;
+              pairedFromSyncLink = true;
+              history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
+          } catch (e) {
+            console.warn('Sync link parse skipped:', e);
+          }
+        } else if (window.location.hash && window.location.hash.startsWith('#pair=')) {
+          try {
+            const encoded = window.location.hash.slice(6);
+            const jsonStr = decodeURIComponent(escape(atob(encoded)));
+            const paired = JSON.parse(jsonStr);
+            if (paired && typeof paired === 'object') {
+              loaded = paired;
+              history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
+          } catch (e) {
+            console.warn('Pairing link parse skipped:', e);
+          }
+        }
+
+        // 2. Check embedded HTML snapshot (if user opened a saved HTML copy)
+        if (!loaded) {
+          try {
+            if (window.__DEB_BAKED_STATE__ && typeof window.__DEB_BAKED_STATE__ === 'object' && window.__DEB_BAKED_STATE__.days) {
+              loaded = window.__DEB_BAKED_STATE__;
+            } else {
+              const snapEl = document.getElementById('deb-embedded-snapshot');
+              if (snapEl && snapEl.textContent && snapEl.textContent.trim() !== 'null') {
+                const parsedSnap = JSON.parse(snapEl.textContent);
+                if (parsedSnap && parsedSnap.days) {
+                  loaded = parsedSnap;
+                }
+              }
+            }
+          } catch (e) {
+            console.warn('Snapshot parse skipped:', e);
+          }
+        }
+
+        // 3. Check canonical localStorage key
+        if (!loaded) {
+          try {
+            const raw = localStorage.getItem(CANONICAL_KEY);
+            if (raw) loaded = JSON.parse(raw);
+          } catch (e) {
+            console.warn('Canonical load failed:', e);
+          }
+        }
+
+        // 3B. Check native macOS app persisted state backup if localStorage is empty
+        if (!loaded && window.__DEB_NATIVE_INITIAL_STATE__ && typeof window.__DEB_NATIVE_INITIAL_STATE__ === 'object') {
+          if (window.__DEB_NATIVE_INITIAL_STATE__.days) {
+            loaded = window.__DEB_NATIVE_INITIAL_STATE__;
+          }
+        }
+
+        // 4. Migrate from legacy keys if canonical wasn't populated
+        if (!loaded) {
+          for (const legacyKey of LEGACY_STATE_KEYS) {
+            try {
+              const raw = localStorage.getItem(legacyKey);
+              if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && (parsed.days || parsed.recipes)) {
+                  loaded = parsed;
+                  break;
+                }
+              }
+            } catch (e) {
+              // continue checking
+            }
+          }
+        }
+
+        // Initialize with pre-seeded NZ data if fresh
+        const seededDays = buildPreSeededDays();
+        if (loaded && typeof loaded === 'object') {
+          state.days = Object.assign({}, seededDays, loaded.days || {});
+          state.recipes = Array.isArray(loaded.recipes) && loaded.recipes.length > 0
+            ? loaded.recipes
+            : JSON.parse(JSON.stringify(DEFAULT_RECIPES));
+          state.deletedIds = pruneOldDeletedIds(loaded.deletedIds || {});
+          state.settings = Object.assign({
+            apiKey: '',
+            model: 'gemini-3-flash-preview',
+            baseKcal: BASE_CAPACITY_KCAL,
+            gistToken: '',
+            gistId: '',
+            hostedUrl: DEFAULT_HOSTED_URL,
+            settingsUpdatedAt: 0,
+            suppStackEnabled: true,
+            autoSaveLinkedFile: false
+          }, loaded.settings || {});
+        } else {
+          state.days = seededDays;
+          state.recipes = JSON.parse(JSON.stringify(DEFAULT_RECIPES));
+          state.deletedIds = {};
+        }
+
+        if (syncSettingsOnly) {
+          state.settings = Object.assign({}, state.settings, syncSettingsOnly);
+        }
+
+        // Migrate legacy API keys if not yet in settings
+        if (!state.settings.apiKey) {
+          for (const k of LEGACY_API_KEYS) {
+            const legacyVal = localStorage.getItem(k);
+            if (legacyVal && legacyVal.trim()) {
+              state.settings.apiKey = legacyVal.trim();
+              break;
+            }
+          }
+        }
+
+        // Always ensure real Today exists and default to Today
+        const todayKey = getLocalDateKey();
+        ensureDayExists(todayKey);
+        state.selectedDate = todayKey;
+
+        saveState(false);
+      }
+
+      function saveState(triggerGist = true) {
+        try {
+          localStorage.setItem(CANONICAL_KEY, JSON.stringify(state));
+        } catch (e) {
+          console.error('Failed to persist canonical state:', e);
+        }
+        updateHeaderBadges();
+        if (window.webkit?.messageHandlers?.debApp) {
+          try {
+            window.webkit.messageHandlers.debApp.postMessage({
+              action: 'saveState',
+              state
+            });
+          } catch {}
+        }
+        if (triggerGist) {
+          if (state.settings.gistToken && state.settings.gistId) {
+            scheduleGistAutoPush();
+          }
+          scheduleAutoSaveToLinkedFile();
+        }
+      }
+
+      // =========================================================================
+      // 4. DATE NAVIGATION & EXPLICIT "TODAY" JUMP LOGIC
+      // =========================================================================
+      function getSortedDateKeys() {
+        const keys = new Set(Object.keys(state.days));
+        keys.add(getLocalDateKey());
+        if (state.selectedDate) keys.add(state.selectedDate);
+        return Array.from(keys).sort((a, b) => b.localeCompare(a)); // Most recent first
+      }
+
+      function jumpToDate(dateKey) {
+        if (!dateKey) return;
+        ensureDayExists(dateKey);
+        state.selectedDate = dateKey;
+        saveState(false);
+        renderAll();
+      }
+
+      function jumpToToday() {
+        const todayKey = getLocalDateKey();
+        ensureDayExists(todayKey);
+        state.selectedDate = todayKey;
+        saveState(true);
+        renderAll();
+      }
+
+      function stepDay(delta) {
+        const current = parseLocalDateKey(state.selectedDate);
+        current.setDate(current.getDate() + delta);
+        const nextKey = getLocalDateKey(current);
+        jumpToDate(nextKey);
+      }
+
+      function renderDateNav() {
+        const todayKey = getLocalDateKey();
+        const isToday = state.selectedDate === todayKey;
+        const sortedKeys = getSortedDateKeys();
+
+        // Populate dropdown (most recent first)
+        const selectEl = document.getElementById('date-select');
+        selectEl.innerHTML = sortedKeys.map(k => {
+          const selectedAttr = k === state.selectedDate ? 'selected' : '';
+          return `<option value="${k}" ${selectedAttr}>${formatDateDisplay(k)}</option>`;
+        }).join('');
+
+        // Style explicit "Today" quick-jump button
+        const todayBtn = document.getElementById('btn-jump-today');
+        if (isToday) {
+          todayBtn.className = 'deb-pill h-9 px-3.5 text-xs sm:text-sm font-bold border transition flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border-emerald-200';
+          todayBtn.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span><span>Today</span>`;
+          todayBtn.title = 'Viewing Today';
+        } else {
+          todayBtn.className = 'deb-pill h-9 px-3.5 text-xs sm:text-sm font-bold border transition flex items-center gap-1.5 bg-sky-600 hover:bg-sky-700 text-white border-sky-600 shadow-xs';
+          todayBtn.innerHTML = `<span>Today</span>`;
+          todayBtn.title = `Jump back to Today (${formatDateDisplay(todayKey)})`;
+        }
+      }
+
+      // =========================================================================
+      // 5. DAILY CALCULATIONS & BUCKET VISUALIZATION
+      // =========================================================================
+      function computeDayTotals(dayObj) {
+        const foods = (dayObj && dayObj.foods) || [];
+        const exercises = (dayObj && dayObj.exercises) || [];
+
+        let grossKcal = 0;
+        let netFoodKcal = 0;
+        let protein = 0;
+        let fat = 0;
+        let carbs = 0;
+
+        for (const f of foods) {
+          const g = Number(f.grossKcal) || 0;
+          const p = Number(f.protein) || 0;
+          const fa = Number(f.fat) || 0;
+          const c = Number(f.carbs) || 0;
+          const n = f.netKcal !== undefined && f.netKcal !== null ? Number(f.netKcal) : computeNetKcal(g, p, fa, c);
+          grossKcal += g;
+          netFoodKcal += n;
+          protein += p;
+          fat += fa;
+          carbs += c;
+        }
+
+        const baseCap = getBaseCapacityKcal();
+        const exerciseKcal = exercises.reduce((acc, ex) => acc + (Number(ex.kcal) || 0), 0);
+        const totalCapacity = baseCap + exerciseKcal;
+        const remainingKcal = totalCapacity - netFoodKcal;
+        const tefKcal = Math.max(0, grossKcal - netFoodKcal);
+
+        return {
+          grossKcal: Math.round(grossKcal * 10) / 10,
+          netFoodKcal: Math.round(netFoodKcal * 10) / 10,
+          tefKcal: Math.round(tefKcal * 10) / 10,
+          protein: Math.round(protein * 10) / 10,
+          fat: Math.round(fat * 10) / 10,
+          carbs: Math.round(carbs * 10) / 10,
+          exerciseKcal: Math.round(exerciseKcal),
+          totalCapacity: Math.round(totalCapacity),
+          remainingKcal: Math.round(remainingKcal * 10) / 10
+        };
+      }
+
+      function renderDailyBucketsTab() {
+        ensureDayExists(state.selectedDate);
+        const day = state.days[state.selectedDate];
+        const t = computeDayTotals(day);
+
+        // KPI 1: Net Food
+        document.getElementById('kpi-net-food').textContent = `${t.netFoodKcal.toLocaleString()} kcal`;
+        document.getElementById('kpi-gross-tef').textContent = `Gross ${t.grossKcal.toLocaleString()} · TEF −${t.tefKcal.toLocaleString()} kcal`;
+
+        // KPI 2: Capacity
+        document.getElementById('kpi-capacity').textContent = `${t.totalCapacity.toLocaleString()} kcal`;
+        document.getElementById('kpi-capacity-sub').textContent = `${getBaseCapacityKcal().toLocaleString()} base + ${t.exerciseKcal.toLocaleString()} exercise`;
+
+        // KPI 3: Remaining / Balance
+        const remEl = document.getElementById('kpi-remaining');
+        const badgeEl = document.getElementById('kpi-balance-badge');
+        const bucketsCountEl = document.getElementById('kpi-buckets-count');
+
+        if (t.remainingKcal >= 0) {
+          remEl.textContent = `${t.remainingKcal.toLocaleString()} kcal`;
+          remEl.className = 'text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1';
+          badgeEl.textContent = 'Open Capacity';
+          badgeEl.className = 'text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full';
+          bucketsCountEl.textContent = `${(t.remainingKcal / BUCKET_SIZE_KCAL).toFixed(2)} buckets open`;
+        } else {
+          const over = Math.abs(t.remainingKcal);
+          remEl.textContent = `+${over.toLocaleString()} kcal`;
+          remEl.className = 'text-xl sm:text-2xl font-extrabold text-red-600 mt-1';
+          badgeEl.textContent = 'Overflow';
+          badgeEl.className = 'text-xs font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded-full';
+          bucketsCountEl.textContent = `${(over / BUCKET_SIZE_KCAL).toFixed(2)} buckets over`;
+        }
+
+        // KPI 4: Protein
+        document.getElementById('kpi-protein').textContent = `${t.protein.toFixed(1)} g`;
+        const pPct = Math.round((t.protein / 150) * 100);
+        const pBadge = document.getElementById('kpi-protein-badge');
+        if (t.protein >= 150 && t.protein <= 185) {
+          pBadge.textContent = 'On Target';
+          pBadge.className = 'text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full';
+        } else if (t.protein > 185) {
+          pBadge.textContent = 'High Protein';
+          pBadge.className = 'text-xs font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full';
+        } else {
+          pBadge.textContent = '150–180g Goal';
+          pBadge.className = 'text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full';
+        }
+        document.getElementById('kpi-protein-sub').textContent = `${pPct}% of 150g floor`;
+
+        // Render 500 kcal SVG Energy Buckets (strictly read-only, zero popup banners)
+        renderBucketSvgChart(t);
+
+        // Macro Split Bar
+        const pKcal = t.protein * 4;
+        const fKcal = t.fat * 9;
+        const cKcal = t.carbs * 4;
+        const macroTotal = pKcal + fKcal + cKcal;
+        if (macroTotal > 0) {
+          const pShare = Math.round((pKcal / macroTotal) * 100);
+          const fShare = Math.round((fKcal / macroTotal) * 100);
+          const cShare = Math.max(0, 100 - pShare - fShare);
+          document.getElementById('macro-bar-p').style.width = `${pShare}%`;
+          document.getElementById('macro-bar-f').style.width = `${fShare}%`;
+          document.getElementById('macro-bar-c').style.width = `${cShare}%`;
+          document.getElementById('macro-pct-p').textContent = `Protein ${pShare}% (${t.protein.toFixed(0)}g)`;
+          document.getElementById('macro-pct-f').textContent = `Fat ${fShare}% (${t.fat.toFixed(0)}g)`;
+          document.getElementById('macro-pct-c').textContent = `Carbs ${cShare}% (${t.carbs.toFixed(0)}g)`;
+        } else {
+          document.getElementById('macro-bar-p').style.width = '33.3%';
+          document.getElementById('macro-bar-f').style.width = '33.3%';
+          document.getElementById('macro-bar-c').style.width = '33.4%';
+          document.getElementById('macro-pct-p').textContent = 'Protein 0%';
+          document.getElementById('macro-pct-f').textContent = 'Fat 0%';
+          document.getElementById('macro-pct-c').textContent = 'Carbs 0%';
+        }
+        document.getElementById('macro-summary-text').textContent = `P: ${t.protein.toFixed(1)}g · F: ${t.fat.toFixed(1)}g · C: ${t.carbs.toFixed(1)}g`;
+
+        // Render Logged Foods & Meals Table
+        renderFoodTable(day.foods);
+
+        // Render Exercise & Unlocked Buckets
+        renderExerciseList(day.exercises);
+      }
+
+      function renderBucketSvgChart(totals) {
+        const container = document.getElementById('bucket-svg-container');
+        const maxVal = Math.max(totals.totalCapacity, totals.netFoodKcal, getBaseCapacityKcal());
+        const bucketCount = Math.max(3, Math.ceil(maxVal / BUCKET_SIZE_KCAL));
+
+        const colWidth = 112;
+        const gap = 14;
+        const padX = 12;
+        const svgWidth = padX * 2 + bucketCount * colWidth + (bucketCount - 1) * gap;
+        const barTop = 24;
+        const barHeight = 96;
+        const svgHeight = 158;
+
+        let colsSvg = '';
+        for (let i = 0; i < bucketCount; i++) {
+          const bStart = i * BUCKET_SIZE_KCAL;
+          const bEnd = (i + 1) * BUCKET_SIZE_KCAL;
+          const x = padX + i * (colWidth + gap);
+          const isBaseline = i < 3;
+
+          // Capacity available inside this 500 kcal bucket
+          const capInBucket = Math.max(0, Math.min(BUCKET_SIZE_KCAL, totals.totalCapacity - bStart));
+          // Food consumed inside this 500 kcal bucket
+          const foodInBucket = Math.max(0, Math.min(BUCKET_SIZE_KCAL, totals.netFoodKcal - bStart));
+
+          // Within capacity (green) vs overflow beyond capacity (red)
+          const greenFood = Math.min(foodInBucket, capInBucket);
+          const redOverflow = Math.max(0, foodInBucket - capInBucket);
+          const openUnlocked = Math.max(0, capInBucket - greenFood);
+
+          const greenH = (greenFood / BUCKET_SIZE_KCAL) * barHeight;
+          const redH = (redOverflow / BUCKET_SIZE_KCAL) * barHeight;
+          const openH = (openUnlocked / BUCKET_SIZE_KCAL) * barHeight;
+
+          // Base background box
+          colsSvg += `
+            <rect x="${x}" y="${barTop}" width="${colWidth}" height="${barHeight}" rx="12"
+              fill="#F1F5F9" stroke="${isBaseline ? '#CBD5E1' : '#BAE6FD'}" stroke-width="1.5" />
+          `;
+
+          // Open capacity tint (blue)
+          if (openH > 0) {
+            const openY = barTop + barHeight - greenH - openH;
+            colsSvg += `
+              <rect x="${x + 2}" y="${openY + 2}" width="${colWidth - 4}" height="${Math.max(0, openH - 4)}" rx="9"
+                fill="${isBaseline ? '#E0F2FE' : '#BAE6FD'}" />
+            `;
+          }
+
+          // Absorbed food within capacity (green #16A34A)
+          if (greenH > 0) {
+            const greenY = barTop + barHeight - greenH;
+            colsSvg += `
+              <rect x="${x + 2}" y="${greenY + 1}" width="${colWidth - 4}" height="${Math.max(0, greenH - 2)}" rx="9"
+                fill="#16A34A" />
+            `;
+          }
+
+          // Overflow food beyond capacity (red #EF4444)
+          if (redH > 0) {
+            const redY = barTop + barHeight - greenH - redH;
+            colsSvg += `
+              <rect x="${x + 2}" y="${redY + 1}" width="${colWidth - 4}" height="${Math.max(0, redH - 2)}" rx="9"
+                fill="#EF4444" />
+            `;
+          }
+
+          // Top bucket label
+          const titleLabel = isBaseline ? `Bucket ${i + 1}` : `Bonus +${i - 2}`;
+          colsSvg += `
+            <text x="${x + colWidth / 2}" y="15" text-anchor="middle" font-size="11" font-weight="700"
+              fill="${isBaseline ? '#334155' : '#0284C7'}">${titleLabel}</text>
+          `;
+
+          // Center kcal readout inside bar
+          const centerText = redOverflow > 0
+            ? `+${Math.round(redOverflow)} over`
+            : `${Math.round(greenFood)} / ${Math.round(capInBucket)}`;
+          const centerColor = (greenH > barHeight * 0.55 || redH > barHeight * 0.4) ? '#FFFFFF' : '#0F172A';
+          colsSvg += `
+            <text x="${x + colWidth / 2}" y="${barTop + barHeight / 2 + 4}" text-anchor="middle"
+              font-size="11" font-weight="800" fill="${centerColor}">${centerText}</text>
+          `;
+
+          // Bottom range label
+          colsSvg += `
+            <text x="${x + colWidth / 2}" y="${barTop + barHeight + 16}" text-anchor="middle"
+              font-size="10" font-weight="600" fill="#64748B">${bStart}–${bEnd} kcal</text>
+          `;
+        }
+
+        container.innerHTML = `
+          <svg width="100%" viewBox="0 0 ${svgWidth} ${svgHeight}" style="min-width: ${Math.min(svgWidth, 340)}px; max-height: 170px;" role="img" aria-label="500 kcal daily energy buckets">
+            ${colsSvg}
+          </svg>
+        `;
+      }
+
+      function renderFoodTable(foods) {
+        const tbody = document.getElementById('food-table-body');
+        if (!foods || foods.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="5" class="py-8 px-4 text-center text-slate-400">
+                <div class="font-semibold text-slate-500">No meals logged for ${formatDateDisplay(state.selectedDate)} yet</div>
+                <div class="text-[11px] mt-1">Tap a Quick-Add chip below, open Saved Meals, or type a meal in the chat box.</div>
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = foods.map((item, idx) => {
+          const gross = Number(item.grossKcal) || 0;
+          const net = item.netKcal !== undefined ? Number(item.netKcal) : computeNetKcal(gross, item.protein, item.fat, item.carbs);
+          const isSaved = state.recipes.some(r => r.name.toLowerCase() === item.name.toLowerCase());
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="py-2.5 px-3.5 font-semibold text-slate-900">
+                <div class="line-clamp-2">${escapeHtml(item.name)}</div>
+              </td>
+              <td class="py-2.5 px-2 text-right text-slate-500 whitespace-nowrap">${gross.toFixed(1)}</td>
+              <td class="py-2.5 px-2 text-right font-bold text-emerald-700 whitespace-nowrap">${net.toFixed(1)}</td>
+              <td class="py-2.5 px-2 text-right text-slate-600 whitespace-nowrap font-medium">
+                <span class="text-slate-900 font-bold">${Number(item.protein || 0).toFixed(1)}g</span> /
+                ${Number(item.fat || 0).toFixed(1)}g /
+                ${Number(item.carbs || 0).toFixed(1)}g
+              </td>
+              <td class="py-2.5 px-3.5 text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1">
+                  <button type="button" data-save-food-idx="${idx}"
+                    class="px-2 py-1 rounded-full text-[11px] font-bold border transition ${isSaved ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-white hover:bg-slate-100 text-slate-600 border-[#E2E8F0]'}"
+                    title="Save to Saved Meals">
+                    ${isSaved ? '★ Saved' : '☆ Save'}
+                  </button>
+                  <button type="button" data-del-food-idx="${idx}"
+                    class="w-7 h-7 rounded-full hover:bg-red-50 text-slate-400 hover:text-red-600 font-bold transition"
+                    title="Remove item">
+                    ✕
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderExerciseList(exercises) {
+        const container = document.getElementById('exercise-list-body');
+        if (!exercises || exercises.length === 0) {
+          container.innerHTML = `
+            <div class="py-5 px-4 text-center text-slate-400 text-xs">
+              No exercise logged yet · Baseline capacity is 1,500 kcal (3 buckets)
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = exercises.map((ex, idx) => `
+          <div class="px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50/80">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-6 h-6 rounded-full bg-sky-50 text-sky-600 flex items-center justify-center font-bold text-xs shrink-0">⚡</span>
+              <span class="font-semibold text-slate-800 truncate">${escapeHtml(ex.name)}</span>
+            </div>
+            <div class="flex items-center gap-2.5 shrink-0">
+              <span class="px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 font-extrabold text-xs">+${Number(ex.kcal || 0).toLocaleString()} kcal</span>
+              <button type="button" data-del-ex-idx="${idx}"
+                class="w-7 h-7 rounded-full hover:bg-red-50 text-slate-400 hover:text-red-600 font-bold transition"
+                title="Remove exercise">
+                ✕
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // =========================================================================
+      // 6. SAVED MEALS & COMMON COMBINATIONS (EDITABLE + REMOVABLE + QUICK-ADD)
+      // =========================================================================
+      function renderQuickAddStrip() {
+        const strip = document.getElementById('quick-add-strip');
+        const recipeChips = state.recipes.map(r => {
+          const label = r.shortLabel || r.name.slice(0, 18);
+          const net = r.netKcal !== undefined ? Number(r.netKcal) : computeNetKcal(r.grossKcal, r.protein, r.fat, r.carbs);
+          return `
+            <button type="button" data-quick-recipe-id="${r.id}"
+              class="deb-pill px-2.5 py-1 bg-slate-50 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-[#E2E8F0] hover:border-emerald-200 text-[11px] font-semibold whitespace-nowrap">
+              + ${escapeHtml(label)} <span class="text-slate-400 font-normal">(${Math.round(net)}k)</span>
+            </button>
+          `;
+        }).join('');
+
+        const exChips = `
+          <button type="button" data-quick-ex="Badminton Session|700"
+            class="deb-pill px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-bold whitespace-nowrap">
+            + Badminton +700k
+          </button>
+          <button type="button" data-quick-ex="Squash Match|650"
+            class="deb-pill px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-bold whitespace-nowrap">
+            + Squash +650k
+          </button>
+        `;
+
+        strip.innerHTML = recipeChips + exChips;
+      }
+
+      function renderSavedMealsModal() {
+        const listEl = document.getElementById('saved-meals-list');
+        const q = recipeSearchQuery.trim().toLowerCase();
+        const filtered = q
+          ? state.recipes.filter(r =>
+              (r.name && r.name.toLowerCase().includes(q)) ||
+              (r.shortLabel && r.shortLabel.toLowerCase().includes(q)) ||
+              (r.notes && r.notes.toLowerCase().includes(q))
+            )
+          : state.recipes;
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = `
+            <div class="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+              No saved meals match "${escapeHtml(recipeSearchQuery)}". Add a new combination below!
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(r => {
+          const gross = Number(r.grossKcal) || 0;
+          const net = r.netKcal !== undefined ? Number(r.netKcal) : computeNetKcal(gross, r.protein, r.fat, r.carbs);
+          const isEditing = editingRecipeId === r.id;
+
+          if (isEditing) {
+            return `
+              <div class="p-3.5 rounded-xl bg-sky-50/60 border-2 border-sky-400 space-y-2.5" data-recipe-card="${r.id}">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-extrabold uppercase tracking-wider text-sky-700">✏️ Editing Saved Meal</span>
+                  <span class="text-[11px] text-slate-500">ID: ${escapeHtml(r.id)}</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Meal Name</label>
+                    <input type="text" id="edit-name-${r.id}" value="${escapeAttr(r.name)}"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Quick-Add Short Label</label>
+                    <input type="text" id="edit-short-${r.id}" value="${escapeAttr(r.shortLabel || '')}"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Gross kcal</label>
+                    <input type="number" step="0.1" id="edit-gross-${r.id}" value="${gross}"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Net kcal</label>
+                    <input type="number" step="0.1" id="edit-net-${r.id}" value="${net}"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Protein (g)</label>
+                    <input type="number" step="0.1" id="edit-protein-${r.id}" value="${Number(r.protein || 0)}"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Fat (g)</label>
+                    <input type="number" step="0.1" id="edit-fat-${r.id}" value="${Number(r.fat || 0)}"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Carbs (g)</label>
+                    <input type="number" step="0.1" id="edit-carbs-${r.id}" value="${Number(r.carbs || 0)}"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Ingredients / Portion Notes</label>
+                  <input type="text" id="edit-notes-${r.id}" value="${escapeAttr(r.notes || '')}"
+                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium" />
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-1">
+                  <button type="button" data-cancel-edit-recipe="${r.id}"
+                    class="px-3 py-1.5 rounded-full bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold">
+                    Cancel
+                  </button>
+                  <button type="button" data-save-edit-recipe="${r.id}"
+                    class="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs">
+                    Save Changes
+                  </button>
+                </div>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="p-3.5 rounded-xl bg-white border border-[#E2E8F0] hover:border-slate-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3" data-recipe-card="${r.id}">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-xs sm:text-sm text-slate-900">${escapeHtml(r.name)}</span>
+                  ${r.shortLabel ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">⚡ ${escapeHtml(r.shortLabel)}</span>` : ''}
+                </div>
+                <div class="text-[11px] font-semibold text-slate-600 mt-1">
+                  <span class="text-emerald-700 font-bold">${net.toFixed(1)} net kcal</span>
+                  <span class="text-slate-400">(${gross.toFixed(1)} gross)</span> ·
+                  <span class="text-slate-900 font-bold">${Number(r.protein || 0).toFixed(1)}g P</span> ·
+                  ${Number(r.fat || 0).toFixed(1)}g F ·
+                  ${Number(r.carbs || 0).toFixed(1)}g C
+                </div>
+                ${r.notes ? `<p class="text-[11px] text-slate-500 mt-1 line-clamp-2">${escapeHtml(r.notes)}</p>` : ''}
+              </div>
+
+              <!-- Three Mandatory Action Buttons: + Add, ✏️ Edit, 🗑️ Remove -->
+              <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                <button type="button" data-add-recipe="${r.id}"
+                  class="px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition">
+                  + Add
+                </button>
+                <button type="button" data-edit-recipe="${r.id}"
+                  class="px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-[#E2E8F0] text-xs font-bold transition">
+                  ✏️ Edit
+                </button>
+                <button type="button" data-remove-recipe="${r.id}"
+                  class="px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-600 border border-[#E2E8F0] text-xs font-bold transition">
+                  🗑️ Remove
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function addRecipeToCurrentDay(recipeId) {
+        const rec = state.recipes.find(r => r.id === recipeId);
+        if (!rec) return;
+        captureUndo(`Added "${rec.shortLabel || rec.name}"`);
+        ensureDayExists(state.selectedDate);
+        const gross = Number(rec.grossKcal) || 0;
+        const net = rec.netKcal !== undefined ? Number(rec.netKcal) : computeNetKcal(gross, rec.protein, rec.fat, rec.carbs);
+        state.days[state.selectedDate].foods.push({
+          id: uid('food'),
+          updatedAt: Date.now(),
+          name: rec.name,
+          grossKcal: gross,
+          netKcal: net,
+          protein: Number(rec.protein) || 0,
+          fat: Number(rec.fat) || 0,
+          carbs: Number(rec.carbs) || 0,
+          micros: rec.micros ? JSON.parse(JSON.stringify(rec.micros)) : estimateMicrosFromMacros(rec.name, gross, rec.protein, rec.fat, rec.carbs)
+        });
+        saveState();
+        renderAll();
+        showStatus(`Logged "${rec.shortLabel || rec.name}" to ${formatDateDisplay(state.selectedDate)}`, { allowUndo: true });
+      }
+
+      function saveEditedRecipe(recipeId) {
+        const idx = state.recipes.findIndex(r => r.id === recipeId);
+        if (idx === -1) return;
+
+        const nameVal = (document.getElementById(`edit-name-${recipeId}`).value || '').trim();
+        if (!nameVal) return;
+
+        const shortVal = (document.getElementById(`edit-short-${recipeId}`).value || '').trim() || nameVal.slice(0, 18);
+        const grossVal = parseFloat(document.getElementById(`edit-gross-${recipeId}`).value) || 0;
+        const proteinVal = parseFloat(document.getElementById(`edit-protein-${recipeId}`).value) || 0;
+        const fatVal = parseFloat(document.getElementById(`edit-fat-${recipeId}`).value) || 0;
+        const carbsVal = parseFloat(document.getElementById(`edit-carbs-${recipeId}`).value) || 0;
+        const rawNet = document.getElementById(`edit-net-${recipeId}`).value;
+        const netVal = rawNet !== '' && !isNaN(parseFloat(rawNet))
+          ? parseFloat(rawNet)
+          : computeNetKcal(grossVal, proteinVal, fatVal, carbsVal);
+        const notesVal = (document.getElementById(`edit-notes-${recipeId}`).value || '').trim();
+
+        const existing = state.recipes[idx];
+        const ratio = (existing.grossKcal && existing.grossKcal > 0) ? (grossVal / existing.grossKcal) : 1;
+        let updatedMicros = existing.micros
+          ? Object.fromEntries(Object.entries(existing.micros).map(([k, v]) => [k, Math.round((Number(v) || 0) * ratio * 10) / 10]))
+          : estimateMicrosFromMacros(nameVal, grossVal, proteinVal, fatVal, carbsVal);
+
+        state.recipes[idx] = {
+          ...existing,
+          updatedAt: Date.now(),
+          name: nameVal,
+          shortLabel: shortVal,
+          grossKcal: Math.round(grossVal * 10) / 10,
+          netKcal: Math.round(netVal * 10) / 10,
+          protein: Math.round(proteinVal * 10) / 10,
+          fat: Math.round(fatVal * 10) / 10,
+          carbs: Math.round(carbsVal * 10) / 10,
+          notes: notesVal,
+          micros: updatedMicros
+        };
+
+        editingRecipeId = null;
+        saveState();
+        renderSavedMealsModal();
+        renderQuickAddStrip();
+        renderDailyBucketsTab();
+        showStatus(`Updated "${shortVal}" in Saved Meals`);
+      }
+
+      function removeRecipe(recipeId) {
+        const idx = state.recipes.findIndex(r => r.id === recipeId);
+        if (idx === -1) return;
+        const removed = state.recipes[idx];
+        captureUndo(`Removed "${removed.shortLabel || removed.name}"`);
+        recordDeletedId(removed.id);
+        state.recipes.splice(idx, 1);
+        if (editingRecipeId === recipeId) editingRecipeId = null;
+        saveState();
+        renderSavedMealsModal();
+        renderQuickAddStrip();
+        renderDailyBucketsTab();
+        showStatus(`Removed "${removed.shortLabel || removed.name}" from Saved Meals`, { allowUndo: true });
+      }
+
+      function saveFoodItemToRecipes(foodIdx) {
+        ensureDayExists(state.selectedDate);
+        const food = state.days[state.selectedDate].foods[foodIdx];
+        if (!food) return;
+
+        const alreadyExists = state.recipes.some(r => r.name.toLowerCase() === food.name.toLowerCase());
+        if (alreadyExists) {
+          showStatus(`"${food.name}" is already in Saved Meals`);
+          return;
+        }
+
+        captureUndo(`Saved "${food.name}"`);
+        const gross = Number(food.grossKcal) || 0;
+        const net = food.netKcal !== undefined ? Number(food.netKcal) : computeNetKcal(gross, food.protein, food.fat, food.carbs);
+        state.recipes.unshift({
+          id: uid('rec'),
+          name: food.name,
+          shortLabel: food.name.split('(')[0].trim().slice(0, 18),
+          grossKcal: gross,
+          netKcal: net,
+          protein: Number(food.protein) || 0,
+          fat: Number(food.fat) || 0,
+          carbs: Number(food.carbs) || 0,
+          notes: `Saved from ${formatDateDisplay(state.selectedDate)} log`,
+          micros: food.micros ? JSON.parse(JSON.stringify(food.micros)) : estimateMicrosFromMacros(food.name, gross, food.protein, food.fat, food.carbs)
+        });
+
+        saveState();
+        renderQuickAddStrip();
+        renderDailyBucketsTab();
+        showStatus(`Saved "${food.name}" to Saved Meals`, { allowUndo: true });
+      }
+
+      // =========================================================================
+      // 7. MICRONUTRIENTS ENGINE (NZ RDI / AI + BIOAVAILABILITY ADJUSTMENTS)
+      // =========================================================================
+      const NZ_MICRO_TARGETS = [
+        { key: 'calcium', label: 'Calcium', unit: 'mg', target: 1000, isWatchout: false, note: 'Bioavailable (spinach oxalates discounted)' },
+        { key: 'potassium', label: 'Potassium', unit: 'mg', target: 3800, isWatchout: false, note: 'NZ/AU Adult Male AI (3,800 mg)' },
+        { key: 'magnesium', label: 'Magnesium', unit: 'mg', target: 420, isWatchout: false, note: 'Includes 160mg elemental Mg Glycinate if toggled' },
+        { key: 'zinc', label: 'Zinc', unit: 'mg', target: 14, isWatchout: false, note: 'Includes 15mg offset GO Zinc Complex if toggled' },
+        { key: 'iodine', label: 'Iodine', unit: 'mcg', target: 150, isWatchout: false, note: 'Critical in NZ low-iodine soils' },
+        { key: 'omega3', label: 'Omega-3 (EPA+DHA)', unit: 'mg', target: 1000, isWatchout: false, note: 'Marine EPA+DHA target for active recovery' },
+        { key: 'b12', label: 'Vitamin B12', unit: 'mcg', target: 2.4, isWatchout: false, note: 'NZ RDI 2.4 mcg' },
+        { key: 'iron', label: 'Iron', unit: 'mg', target: 8, isWatchout: false, note: 'NZ Adult Male RDI 8 mg' },
+        { key: 'fibre', label: 'Dietary Fibre', unit: 'g', target: 30, isWatchout: false, note: 'NZ Adult Male AI 30 g' },
+        { key: 'sodium', label: 'Sodium (Upper Limit)', unit: 'mg', target: 2300, isWatchout: true, note: 'Watchout ceiling: keep under 2,300 mg/day' }
+      ];
+
+      function estimateMicrosFromMacros(name, gross, protein, fat, carbs) {
+        const n = (name || '').toLowerCase();
+        const g = Number(gross) || 0;
+        const p = Number(protein) || 0;
+        const scale = Math.max(0.2, g / 400);
+
+        const m = {
+          calcium: Math.round(45 * scale),
+          potassium: Math.round(280 * scale),
+          magnesium: Math.round(32 * scale),
+          zinc: Math.round(1.1 * scale * 10) / 10,
+          iodine: Math.round(12 * scale),
+          omega3: 0,
+          b12: Math.round(0.4 * scale * 10) / 10,
+          iron: Math.round(1.5 * scale * 10) / 10,
+          fibre: Math.round(2.5 * scale * 10) / 10,
+          sodium: Math.round(260 * scale)
+        };
+
+        if (n.includes('milk') || n.includes('yoghurt') || n.includes('cheese')) {
+          m.calcium += 280; m.iodine += 35; m.b12 += 1.0; m.potassium += 300;
+        }
+        if (n.includes('tofu') || n.includes('bok choy') || n.includes('broccoli')) {
+          m.calcium += 240; m.potassium += 420; m.magnesium += 65; m.iron += 2.2;
+        }
+        if (n.includes('salmon') || n.includes('fish') || n.includes('tuna') || n.includes('sardine')) {
+          m.omega3 += 1100; m.b12 += 3.2; m.iodine += 38; m.calcium += n.includes('bone') ? 220 : 30;
+        }
+        if (n.includes('egg')) {
+          m.b12 += 1.1; m.iodine += 40; m.zinc += 1.2; m.omega3 += 80;
+        }
+        if (n.includes('chicken') || n.includes('beef') || n.includes('pork')) {
+          m.zinc += 2.0; m.b12 += 0.7; m.iron += 1.8; m.potassium += 350;
+        }
+        if (n.includes('spinach') || n.includes('smoothie') || n.includes('banana') || n.includes('kumara') || n.includes('kūmara') || n.includes('potato')) {
+          m.potassium += 650; m.magnesium += 70; m.fibre += 5.0; m.iron += 2.5;
+        }
+        return m;
+      }
+
+      function computeDayMicros(dayObj) {
+        const totals = {
+          calcium: 0, potassium: 0, magnesium: 0, zinc: 0, iodine: 0,
+          omega3: 0, b12: 0, iron: 0, fibre: 0, sodium: 0
+        };
+        const foods = (dayObj && dayObj.foods) || [];
+        for (const f of foods) {
+          const fm = f.micros || estimateMicrosFromMacros(f.name, f.grossKcal, f.protein, f.fat, f.carbs);
+          for (const k of Object.keys(totals)) {
+            totals[k] += Number(fm[k]) || 0;
+          }
+        }
+        if (state.settings.suppStackEnabled) {
+          totals.zinc += 15;
+          totals.magnesium += 160;
+        }
+        return totals;
+      }
+
+      function renderMicronutrientsTab() {
+        const container = document.getElementById('micro-bars-container');
+        const toggleEl = document.getElementById('toggle-supp-stack');
+        toggleEl.checked = !!state.settings.suppStackEnabled;
+
+        // Update scope button styles
+        document.querySelectorAll('.micro-scope-btn').forEach(btn => {
+          const active = btn.dataset.microScope === microScope;
+          btn.className = active
+            ? 'micro-scope-btn px-2.5 py-1 rounded-full text-xs font-bold bg-white text-slate-900 shadow-2xs'
+            : 'micro-scope-btn px-2.5 py-1 rounded-full text-xs font-semibold text-slate-600 hover:text-slate-900';
+        });
+
+        let aggregated = {
+          calcium: 0, potassium: 0, magnesium: 0, zinc: 0, iodine: 0,
+          omega3: 0, b12: 0, iron: 0, fibre: 0, sodium: 0
+        };
+
+        if (microScope === 'day') {
+          ensureDayExists(state.selectedDate);
+          aggregated = computeDayMicros(state.days[state.selectedDate]);
+        } else {
+          const activeKeys = getSortedDateKeys().filter(k => (state.days[k]?.foods?.length || 0) > 0);
+          const sliceKeys = microScope === '7d' ? activeKeys.slice(0, 7) : activeKeys;
+          const count = Math.max(1, sliceKeys.length);
+          for (const k of sliceKeys) {
+            const dm = computeDayMicros(state.days[k]);
+            for (const mk of Object.keys(aggregated)) {
+              aggregated[mk] += dm[mk];
+            }
+          }
+          for (const mk of Object.keys(aggregated)) {
+            aggregated[mk] = aggregated[mk] / count;
+          }
+        }
+
+        container.innerHTML = NZ_MICRO_TARGETS.map(item => {
+          const actual = aggregated[item.key] || 0;
+          const pct = Math.round((actual / item.target) * 100);
+          const clampedWidth = Math.min(100, Math.max(2, pct));
+
+          let barColor = 'bg-emerald-600';
+          let pctColor = 'text-emerald-700';
+          if (item.isWatchout) {
+            if (pct > 100) {
+              barColor = 'bg-red-500';
+              pctColor = 'text-red-600';
+            } else if (pct > 85) {
+              barColor = 'bg-amber-500';
+              pctColor = 'text-amber-700';
+            } else {
+              barColor = 'bg-sky-600';
+              pctColor = 'text-sky-700';
+            }
+          } else {
+            if (pct >= 90) {
+              barColor = 'bg-emerald-600';
+              pctColor = 'text-emerald-700';
+            } else if (pct >= 65) {
+              barColor = 'bg-sky-600';
+              pctColor = 'text-sky-700';
+            } else {
+              barColor = 'bg-amber-500';
+              pctColor = 'text-amber-700';
+            }
+          }
+
+          const fmtActual = item.unit === 'mcg' || item.key === 'b12' || item.key === 'iron' || item.key === 'zinc' || item.key === 'fibre'
+            ? actual.toFixed(1)
+            : Math.round(actual).toLocaleString();
+
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <div>
+                  <span class="font-bold text-slate-900">${item.label}</span>
+                  <span class="text-[11px] text-slate-400 ml-1.5 hidden sm:inline">${item.note}</span>
+                </div>
+                <div class="font-semibold whitespace-nowrap">
+                  <span class="text-slate-900 font-bold">${fmtActual}</span>
+                  <span class="text-slate-400">/ ${item.target.toLocaleString()} ${item.unit}</span>
+                  <span class="ml-1.5 font-extrabold ${pctColor}">(${pct}%)</span>
+                </div>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                <div class="${barColor} h-full rounded-full bar-fill" style="width: ${clampedWidth}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // =========================================================================
+      // 8. LONG-TERM TRENDS TAB (DUAL SVG CHARTS)
+      // =========================================================================
+      function renderTrendsTab() {
+        const keysAsc = getSortedDateKeys()
+          .filter(k => (state.days[k]?.foods?.length || 0) > 0)
+          .sort((a, b) => a.localeCompare(b));
+
+        if (keysAsc.length === 0) return;
+
+        const series = keysAsc.map(k => {
+          const t = computeDayTotals(state.days[k]);
+          const dt = parseLocalDateKey(k);
+          const shortDate = `${dt.getDate()}/${dt.getMonth() + 1}`;
+          return { dateKey: k, shortDate, ...t };
+        });
+
+        const avgNet = series.reduce((a, b) => a + b.netFoodKcal, 0) / series.length;
+        const avgCap = series.reduce((a, b) => a + b.totalCapacity, 0) / series.length;
+        const avgDef = avgCap - avgNet;
+        const avgPro = series.reduce((a, b) => a + b.protein, 0) / series.length;
+
+        document.getElementById('trend-avg-net').textContent = `${Math.round(avgNet).toLocaleString()} kcal`;
+        document.getElementById('trend-avg-cap').textContent = `${Math.round(avgCap).toLocaleString()} kcal`;
+        document.getElementById('trend-avg-deficit').textContent = `${avgDef >= 0 ? '−' : '+'}${Math.abs(Math.round(avgDef)).toLocaleString()} kcal`;
+        document.getElementById('trend-avg-protein').textContent = `${avgPro.toFixed(1)} g`;
+
+        // Chart 1: Net Food vs Dynamic Capacity
+        const w = Math.max(540, series.length * 52 + 70);
+        const h = 210;
+        const padL = 44, padR = 20, padT = 20, padB = 32;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+        const maxKcal = Math.max(3200, ...series.map(s => Math.max(s.netFoodKcal, s.totalCapacity) * 1.1));
+
+        const yScaleKcal = v => padT + plotH - (v / maxKcal) * plotH;
+        const stepX = plotW / series.length;
+
+        let energyGrid = '';
+        for (const tick of [0, 1000, 1500, 2000, 2500, 3000]) {
+          if (tick > maxKcal) continue;
+          const y = yScaleKcal(tick);
+          energyGrid += `
+            <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#E2E8F0" stroke-dasharray="${tick === 1500 ? '4,3' : '0'}" />
+            <text x="${padL - 6}" y="${y + 3}" text-anchor="end" font-size="10" fill="#64748B">${tick}</text>
+          `;
+        }
+
+        let energyBars = '';
+        let capPoints = [];
+        series.forEach((s, idx) => {
+          const cx = padL + idx * stepX + stepX / 2;
+          const barW = Math.min(26, stepX * 0.58);
+          const yBar = yScaleKcal(s.netFoodKcal);
+          const barH = Math.max(2, padT + plotH - yBar);
+          const isOver = s.netFoodKcal > s.totalCapacity;
+          const fill = isOver ? '#EF4444' : '#16A34A';
+
+          energyBars += `
+            <rect x="${cx - barW / 2}" y="${yBar}" width="${barW}" height="${barH}" rx="5" fill="${fill}" opacity="0.88" />
+            <text x="${cx}" y="${yBar - 4}" text-anchor="middle" font-size="9" font-weight="700" fill="#334155">${Math.round(s.netFoodKcal)}</text>
+            <text x="${cx}" y="${h - 10}" text-anchor="middle" font-size="10" font-weight="600" fill="#64748B">${s.shortDate}</text>
+          `;
+          capPoints.push(`${cx},${yScaleKcal(s.totalCapacity)}`);
+        });
+
+        const capLineSvg = `
+          <polyline fill="none" stroke="#0284C7" stroke-width="2.5" stroke-dasharray="5,3" points="${capPoints.join(' ')}" />
+          ${capPoints.map(pt => {
+            const [px, py] = pt.split(',');
+            return `<circle cx="${px}" cy="${py}" r="3.5" fill="#0284C7" stroke="#FFFFFF" stroke-width="1.5" />`;
+          }).join('')}
+        `;
+
+        document.getElementById('trend-energy-chart').innerHTML = `
+          <svg width="100%" viewBox="0 0 ${w} ${h}" style="min-width: ${w}px;">
+            ${energyGrid}
+            ${energyBars}
+            ${capLineSvg}
+          </svg>
+        `;
+
+        // Chart 2: Protein Trend vs 150-180g Target Band
+        const maxPro = Math.max(220, ...series.map(s => s.protein * 1.15));
+        const yScalePro = v => padT + plotH - (v / maxPro) * plotH;
+        const y180 = yScalePro(180);
+        const y150 = yScalePro(150);
+
+        let proGrid = '';
+        for (const tick of [0, 50, 100, 150, 180, 220]) {
+          if (tick > maxPro) continue;
+          const y = yScalePro(tick);
+          proGrid += `
+            <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#E2E8F0" />
+            <text x="${padL - 6}" y="${y + 3}" text-anchor="end" font-size="10" fill="#64748B">${tick}g</text>
+          `;
+        }
+
+        let proPoints = [];
+        let proDots = '';
+        series.forEach((s, idx) => {
+          const cx = padL + idx * stepX + stepX / 2;
+          const cy = yScalePro(s.protein);
+          proPoints.push(`${cx},${cy}`);
+          const dotColor = s.protein >= 150 ? '#16A34A' : '#F59E0B';
+          proDots += `
+            <circle cx="${cx}" cy="${cy}" r="4.5" fill="${dotColor}" stroke="#FFFFFF" stroke-width="1.5" />
+            <text x="${cx}" y="${cy - 7}" text-anchor="middle" font-size="9" font-weight="700" fill="#0F172A">${Math.round(s.protein)}g</text>
+            <text x="${cx}" y="${h - 10}" text-anchor="middle" font-size="10" font-weight="600" fill="#64748B">${s.shortDate}</text>
+          `;
+        });
+
+        document.getElementById('trend-protein-chart').innerHTML = `
+          <svg width="100%" viewBox="0 0 ${w} ${h}" style="min-width: ${w}px;">
+            ${proGrid}
+            <rect x="${padL}" y="${y180}" width="${plotW}" height="${Math.max(2, y150 - y180)}" fill="#16A34A" opacity="0.12" />
+            <polyline fill="none" stroke="#16A34A" stroke-width="2.5" points="${proPoints.join(' ')}" />
+            ${proDots}
+          </svg>
+        `;
+      }
+
+      // =========================================================================
+      // 9. ERROR-RESILIENT GEMINI CHAT PARSER + DRAFT PERSISTENCE + KEYBOARD PIN
+      // =========================================================================
+      const GEMINI_MODELS = [
+        'gemini-3-flash-preview',
+        'gemini-2.5-flash'
+      ];
+
+      function initDraftPersistence() {
+        const input = document.getElementById('chat-input');
+        const savedDraft = localStorage.getItem(DRAFT_KEY);
+        if (savedDraft) {
+          input.value = savedDraft;
+        }
+        input.addEventListener('input', () => {
+          localStorage.setItem(DRAFT_KEY, input.value);
+        });
+      }
+
+      // Mobile virtual keyboard pinning via visualViewport API
+      function initVisualViewportDock() {
+        const dock = document.getElementById('chat-dock');
+        if (!window.visualViewport || !dock) return;
+
+        const updateDockOffset = () => {
+          const vv = window.visualViewport;
+          const offsetBottom = Math.max(0, window.innerHeight - (vv.height + vv.offsetTop));
+          dock.style.bottom = `${offsetBottom}px`;
+        };
+
+        window.visualViewport.addEventListener('resize', updateDockOffset);
+        window.visualViewport.addEventListener('scroll', updateDockOffset);
+      }
+
+      function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+      }
+
+      async function callGeminiNutritionParser(userPrompt) {
+        const apiKey = getActiveApiKey();
+        if (!apiKey) {
+          throw new Error('NO_API_KEY');
+        }
+
+        const systemInstruction = `You are the nutrition and exercise parser for "Daily Energy Buckets" in New Zealand.
+Parse the user's message into structured food items and/or exercise entries.
+Use accurate NZ nutritional values (e.g., Vogel's bread, Anchor trim milk, Zespri kiwifruit, NZ hot-smoked salmon, NZProtein pea isolate, Aunty Dai's dumplings).
+Compute Thermic Effect of Food (TEF): ~25% of protein kcal, ~3% of fat kcal, ~8% of carbs kcal. netKcal = grossKcal - TEF.
+Account for spinach oxalates (discount spinach calcium absorption by 90%).
+Return ONLY valid JSON matching the exact schema.`;
+
+        const payload = {
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                replySummary: { type: 'STRING' },
+                foods: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      name: { type: 'STRING' },
+                      grossKcal: { type: 'NUMBER' },
+                      netKcal: { type: 'NUMBER' },
+                      protein: { type: 'NUMBER' },
+                      fat: { type: 'NUMBER' },
+                      carbs: { type: 'NUMBER' },
+                      micros: {
+                        type: 'OBJECT',
+                        properties: {
+                          calcium: { type: 'NUMBER' },
+                          potassium: { type: 'NUMBER' },
+                          magnesium: { type: 'NUMBER' },
+                          zinc: { type: 'NUMBER' },
+                          iodine: { type: 'NUMBER' },
+                          omega3: { type: 'NUMBER' },
+                          b12: { type: 'NUMBER' },
+                          iron: { type: 'NUMBER' },
+                          fibre: { type: 'NUMBER' },
+                          sodium: { type: 'NUMBER' }
+                        }
+                      }
+                    },
+                    required: ['name', 'grossKcal', 'netKcal', 'protein', 'fat', 'carbs']
+                  }
+                },
+                exercises: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      name: { type: 'STRING' },
+                      kcal: { type: 'NUMBER' }
+                    },
+                    required: ['name', 'kcal']
+                  }
+                }
+              },
+              required: ['replySummary', 'foods', 'exercises']
+            }
+          }
+        };
+
+        const maxAttempts = 3;
+        let lastErr = null;
+
+        const preferredModel = (state.settings && state.settings.model) || GEMINI_MODELS[0];
+        const modelQueue = [preferredModel, ...GEMINI_MODELS.filter(m => m !== preferredModel)];
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          const model = modelQueue[Math.min(attempt - 1, modelQueue.length - 1)];
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+          try {
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+
+            if (!res.ok) {
+              const errBody = await res.text();
+              const isTransient = res.status === 503 || res.status === 429 || /high demand|overloaded|unavailable|quota/i.test(errBody);
+              if (isTransient && attempt < maxAttempts) {
+                const waitSec = attempt * 2;
+                for (let s = waitSec; s > 0; s--) {
+                  showStatus(`Gemini busy (HTTP ${res.status}) · Auto-retrying in ${s}s (attempt ${attempt + 1}/${maxAttempts})...`, { loading: true });
+                  await sleep(1000);
+                }
+                continue;
+              }
+              throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 140)}`);
+            }
+
+            const data = await res.json();
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawText) {
+              throw new Error('Empty response from Gemini');
+            }
+            const parsed = JSON.parse(rawText);
+            return parsed;
+          } catch (err) {
+            lastErr = err;
+            const isNetworkOrTransient = /failed to fetch|network|503|429|high demand|overloaded/i.test(String(err.message || err));
+            if (isNetworkOrTransient && attempt < maxAttempts) {
+              const waitSec = attempt * 2;
+              for (let s = waitSec; s > 0; s--) {
+                showStatus(`Connection issue · Auto-retrying in ${s}s (attempt ${attempt + 1}/${maxAttempts})...`, { loading: true });
+                await sleep(1000);
+              }
+              continue;
+            }
+            break;
+          }
+        }
+
+        throw lastErr || new Error('Request failed');
+      }
+
+      async function handleChatSubmit(promptText) {
+        const trimmed = (promptText || '').trim();
+        if (!trimmed) return;
+
+        lastFailedPrompt = trimmed;
+        const sendBtn = document.getElementById('btn-send-chat');
+        sendBtn.disabled = true;
+        sendBtn.classList.add('opacity-60');
+
+        showStatus('Analyzing macros, TEF & NZ micronutrients...', { loading: true });
+
+        try {
+          const result = await callGeminiNutritionParser(trimmed);
+          const foods = Array.isArray(result.foods) ? result.foods : [];
+          const exercises = Array.isArray(result.exercises) ? result.exercises : [];
+
+          if (foods.length === 0 && exercises.length === 0) {
+            throw new Error('Could not detect any food or exercise items. Try adding quantities (e.g. "2 eggs and 1 toast").');
+          }
+
+          captureUndo(`AI Log: "${trimmed.slice(0, 28)}"`);
+          ensureDayExists(state.selectedDate);
+          const day = state.days[state.selectedDate];
+
+          for (const f of foods) {
+            const gross = Number(f.grossKcal) || 0;
+            const protein = Number(f.protein) || 0;
+            const fat = Number(f.fat) || 0;
+            const carbs = Number(f.carbs) || 0;
+            const net = f.netKcal !== undefined ? Number(f.netKcal) : computeNetKcal(gross, protein, fat, carbs);
+            day.foods.push({
+              id: uid('food'),
+              updatedAt: Date.now(),
+              name: f.name || 'Logged Food',
+              grossKcal: Math.round(gross * 10) / 10,
+              netKcal: Math.round(net * 10) / 10,
+              protein: Math.round(protein * 10) / 10,
+              fat: Math.round(fat * 10) / 10,
+              carbs: Math.round(carbs * 10) / 10,
+              micros: f.micros || estimateMicrosFromMacros(f.name, gross, protein, fat, carbs)
+            });
+          }
+
+          for (const ex of exercises) {
+            day.exercises.push({
+              id: uid('ex'),
+              updatedAt: Date.now(),
+              name: ex.name || 'Exercise',
+              kcal: Math.round(Number(ex.kcal) || 0)
+            });
+          }
+
+          // Clear input & persisted draft ONLY after valid response is parsed and applied
+          const inputEl = document.getElementById('chat-input');
+          inputEl.value = '';
+          localStorage.removeItem(DRAFT_KEY);
+          lastFailedPrompt = '';
+
+          saveState();
+          renderAll();
+          showStatus(result.replySummary || `Logged ${foods.length} food(s) and ${exercises.length} exercise(s).`, { allowUndo: true });
+        } catch (err) {
+          // NEVER clear user's typed text on failure
+          if (err.message === 'NO_API_KEY') {
+            showStatus('Add your Gemini API key in ⚙️ Sync to enable AI meal logging (or use Quick-Add / Manual Entry).', { allowRetry: true, isError: true });
+          } else {
+            showStatus(`Failed: ${err.message} — your text is preserved.`, { allowRetry: true, isError: true });
+          }
+        } finally {
+          sendBtn.disabled = false;
+          sendBtn.classList.remove('opacity-60');
+        }
+      }
+
+      // =========================================================================
+      // 10. MULTI-DEVICE SYNC (GITHUB GIST, #sync=/#pair= LINK, SELF-CONTAINED HTML)
+      // =========================================================================
+      let gistPushTimer = null;
+      let lastAutoPullAt = 0;
+      let gistPullInFlight = false;
+      let lastRemoteUpdatedAt = '';
+
+      function scheduleGistAutoPush() {
+        if (gistPushTimer) clearTimeout(gistPushTimer);
+        gistPushTimer = setTimeout(() => {
+          pushToGithubGist(true);
+        }, 2500);
+      }
+
+      async function pushToGithubGist(silent = false) {
+        const token = (state.settings.gistToken || '').trim();
+        if (!token) {
+          if (!silent) setGistStatus('Enter a GitHub Personal Access Token first.', true);
+          return;
+        }
+
+        if (!silent) setGistStatus('Pushing to GitHub Gist...');
+        const updatedAt = new Date().toISOString();
+        const payload = {
+          description: 'Daily Energy Buckets Sync State',
+          public: false,
+          files: {
+            'daily_energy_buckets_state.json': {
+              content: JSON.stringify({
+                days: state.days,
+                recipes: state.recipes,
+                deletedIds: state.deletedIds || {},
+                settings: {
+                  baseKcal: getBaseCapacityKcal(),
+                  model: state.settings.model || 'gemini-3-flash-preview',
+                  suppStackEnabled: state.settings.suppStackEnabled !== false,
+                  hostedUrl: state.settings.hostedUrl || DEFAULT_HOSTED_URL,
+                  settingsUpdatedAt: Number(state.settings.settingsUpdatedAt) || 0
+                },
+                updatedAt
+              }, null, 2)
+            }
+          }
+        };
+
+        try {
+          const gistId = (state.settings.gistId || '').trim();
+          const url = gistId
+            ? `https://api.github.com/gists/${encodeURIComponent(gistId)}`
+            : 'https://api.github.com/gists';
+          const method = gistId ? 'PATCH' : 'POST';
+
+          const res = await fetch(url, {
+            method,
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Accept': 'application/vnd.github+json',
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+
+          if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
+          const data = await res.json();
+          if (data.id && data.id !== state.settings.gistId) {
+            state.settings.gistId = data.id;
+            document.getElementById('settings-gist-id').value = data.id;
+            saveState(false);
+          }
+          lastRemoteUpdatedAt = updatedAt;
+          setGistStatus(`Synced at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
+        } catch (err) {
+          setGistStatus(`Sync error: ${err.message}`, true);
+        }
+      }
+
+      async function pullFromGithubGist(options = {}) {
+        const silent = Boolean(options.silent);
+        const token = (state.settings.gistToken || '').trim();
+        const gistId = (state.settings.gistId || '').trim();
+        if (!token || !gistId) {
+          if (!silent) setGistStatus('Both GitHub Token and Gist ID are required to pull.', true);
+          return false;
+        }
+        if (gistPullInFlight) return false;
+        gistPullInFlight = true;
+
+        if (!silent) setGistStatus('Pulling from GitHub Gist...');
+        try {
+          const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+            cache: 'no-store',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Accept': 'application/vnd.github+json'
+            }
+          });
+          if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
+          const data = await res.json();
+          const fileContent = data?.files?.['daily_energy_buckets_state.json']?.content;
+          if (!fileContent) throw new Error('State file not found in Gist');
+
+          const parsed = JSON.parse(fileContent);
+          if (options.skipIfUnchanged && parsed.updatedAt && parsed.updatedAt === lastRemoteUpdatedAt) {
+            return false;
+          }
+          lastRemoteUpdatedAt = parsed.updatedAt || '';
+
+          if (!silent) captureUndo('Pulled from GitHub Gist');
+          const changed = mergeSyncPayload(parsed);
+          ensureDayExists(state.selectedDate);
+          if (changed) {
+            saveState(false);
+            renderAll();
+            if (silent) {
+              showStatus('☁️ Synced updates from GitHub Gist.');
+            }
+          }
+          setGistStatus(
+            changed
+              ? `Synced at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+              : `Up to date (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`
+          );
+          return true;
+        } catch (err) {
+          if (!silent) setGistStatus(`Pull error: ${err.message}`, true);
+          return false;
+        } finally {
+          gistPullInFlight = false;
+        }
+      }
+
+      function autoPullFromGithubGist(force = false) {
+        const token = (state.settings.gistToken || '').trim();
+        const gistId = (state.settings.gistId || '').trim();
+        if (!token || !gistId) return;
+        const now = Date.now();
+        if (!force && now - lastAutoPullAt < 15000) return;
+        lastAutoPullAt = now;
+        pullFromGithubGist({ silent: true, skipIfUnchanged: !force });
+      }
+
+      function setGistStatus(msg, isError = false) {
+        const el = document.getElementById('gist-sync-status');
+        el.textContent = msg;
+        el.className = `text-[11px] font-semibold ${isError ? 'text-red-600' : 'text-emerald-700'}`;
+      }
+
+      async function testGeminiApiKey() {
+        const rawInput = document.getElementById('settings-api-key').value.trim();
+        if (rawInput) {
+          state.settings.apiKey = rawInput;
+          saveState(false);
+        }
+        const key = getActiveApiKey();
+        const statusEl = document.getElementById('api-test-status');
+        if (!key) {
+          statusEl.textContent = 'Enter an API key first';
+          statusEl.className = 'text-[11px] font-bold text-red-600';
+          return;
+        }
+
+        statusEl.textContent = 'Testing...';
+        statusEl.className = 'text-[11px] font-bold text-sky-600';
+
+        const testModels = ['gemini-3-flash-preview', 'gemini-2.5-flash'];
+        for (const model of testModels) {
+          try {
+            const res = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: 'Reply with OK' }] }],
+                  generationConfig: { maxOutputTokens: 8 }
+                })
+              }
+            );
+            if (res.ok) {
+              statusEl.textContent = `✓ Connected (${model})`;
+              statusEl.className = 'text-[11px] font-bold text-emerald-600';
+              updateHeaderBadges();
+              return;
+            }
+          } catch (e) {
+            // try fallback model
+          }
+        }
+
+        statusEl.textContent = '✕ Key invalid or quota blocked';
+        statusEl.className = 'text-[11px] font-bold text-red-600';
+      }
+
+      function copyTextToClipboard(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        document.body.appendChild(temp);
+        temp.select();
+        try { document.execCommand('copy'); } catch {}
+        document.body.removeChild(temp);
+      }
+
+      function getShareableBaseUrl() {
+        if (window.location.protocol === 'https:' || window.location.protocol === 'http:') {
+          return window.location.href.split('#')[0];
+        }
+        const configured = (state.settings && state.settings.hostedUrl || '').trim();
+        return configured || DEFAULT_HOSTED_URL;
+      }
+
+      function copyPairingLink(settingsOnly = false) {
+        const baseUrl = getShareableBaseUrl();
+        if (settingsOnly) {
+          const syncPayload = {
+            apiKey: getActiveApiKey(),
+            model: state.settings.model || 'gemini-3-flash-preview',
+            baseKcal: getBaseCapacityKcal(),
+            gistToken: (document.getElementById('settings-gist-token')?.value || state.settings.gistToken || '').trim(),
+            gistId: (document.getElementById('settings-gist-id')?.value || state.settings.gistId || '').trim(),
+            hostedUrl: baseUrl,
+            suppStackEnabled: state.settings.suppStackEnabled !== false
+          };
+          const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(syncPayload))));
+          copyTextToClipboard(`${baseUrl}#sync=${encoded}`);
+          setGistStatus('Copied compact #sync= phone pairing URL!');
+          return;
+        }
+        const payload = {
+          days: state.days,
+          recipes: state.recipes,
+          deletedIds: state.deletedIds || {},
+          settings: state.settings
+        };
+        const jsonStr = JSON.stringify(payload);
+        const encoded = btoa(unescape(encodeURIComponent(jsonStr)));
+        copyTextToClipboard(`${baseUrl}#pair=${encoded}`);
+        setGistStatus('Copied full #pair= URL to clipboard!');
+      }
+
+      function downloadStandaloneHtmlCopy() {
+        const docClone = document.documentElement.cloneNode(true);
+        const snapScript = docClone.querySelector('#deb-embedded-snapshot');
+        if (snapScript) {
+          snapScript.textContent = JSON.stringify(state);
+        }
+        const htmlContent = '<!DOCTYPE html>\n' + docClone.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `daily_energy_buckets_${getLocalDateKey()}.html`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showStatus('Downloaded self-contained HTML snapshot!');
+      }
+
+      // =========================================================================
+      // 11. UNDO, STATUS BAR & UTILITY HELPERS
+      // =========================================================================
+      function captureUndo(label) {
+        undoSnapshot = {
+          label,
+          days: JSON.parse(JSON.stringify(state.days)),
+          recipes: JSON.parse(JSON.stringify(state.recipes)),
+          deletedIds: JSON.parse(JSON.stringify(state.deletedIds || {})),
+          selectedDate: state.selectedDate
+        };
+      }
+
+      function performUndo() {
+        if (!undoSnapshot) return;
+        state.days = undoSnapshot.days;
+        state.recipes = undoSnapshot.recipes;
+        state.deletedIds = undoSnapshot.deletedIds || {};
+        state.selectedDate = undoSnapshot.selectedDate;
+        undoSnapshot = null;
+        saveState();
+        renderAll();
+        showStatus('Undid last change.');
+      }
+
+      function showStatus(message, opts = {}) {
+        const bar = document.getElementById('chat-status-bar');
+        const spinner = document.getElementById('chat-status-spinner');
+        const textEl = document.getElementById('chat-status-text');
+        const retryBtn = document.getElementById('btn-retry-chat');
+        const undoBtn = document.getElementById('btn-undo-action');
+
+        bar.classList.remove('hidden', 'bg-red-50', 'text-red-700', 'border-red-200', 'bg-slate-100', 'text-slate-700');
+        if (opts.isError) {
+          bar.classList.add('bg-red-50', 'text-red-700', 'border-red-200');
+        } else {
+          bar.classList.add('bg-slate-100', 'text-slate-700');
+        }
+
+        textEl.textContent = message;
+        spinner.classList.toggle('hidden', !opts.loading);
+        retryBtn.classList.toggle('hidden', !opts.allowRetry);
+        undoBtn.classList.toggle('hidden', !(opts.allowUndo && undoSnapshot));
+      }
+
+      function hideStatus() {
+        document.getElementById('chat-status-bar').classList.add('hidden');
+      }
+
+      function updateHeaderBadges() {
+        document.getElementById('saved-meals-count-badge').textContent = state.recipes.length;
+        const hasKey = Boolean(getActiveApiKey());
+        const dot = document.getElementById('api-key-dot');
+        dot.className = hasKey ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-amber-400';
+
+        const syncBadge = document.getElementById('sync-badge');
+        if (state.settings.gistToken && state.settings.gistId) {
+          syncBadge.textContent = 'Gist Sync';
+          syncBadge.className = 'hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200';
+        } else {
+          syncBadge.textContent = 'Local';
+          syncBadge.className = 'hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        }
+      }
+
+      function switchTab(tabName) {
+        activeTab = tabName;
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const isMatch = btn.dataset.tab === tabName;
+          btn.className = isMatch
+            ? 'tab-btn deb-pill py-1.5 px-2 text-xs font-bold text-center bg-white text-slate-900 shadow-xs'
+            : 'tab-btn deb-pill py-1.5 px-2 text-xs font-semibold text-center text-slate-600 hover:text-slate-900';
+        });
+
+        document.getElementById('view-buckets').classList.toggle('hidden', tabName !== 'buckets');
+        document.getElementById('view-micros').classList.toggle('hidden', tabName !== 'micros');
+        document.getElementById('view-trends').classList.toggle('hidden', tabName !== 'trends');
+
+        if (tabName === 'buckets') renderDailyBucketsTab();
+        if (tabName === 'micros') renderMicronutrientsTab();
+        if (tabName === 'trends') renderTrendsTab();
+      }
+
+      function renderAll() {
+        renderDateNav();
+        renderQuickAddStrip();
+        updateHeaderBadges();
+        if (activeTab === 'buckets') renderDailyBucketsTab();
+        if (activeTab === 'micros') renderMicronutrientsTab();
+        if (activeTab === 'trends') renderTrendsTab();
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function escapeAttr(str) {
+        return escapeHtml(str).replace(/'/g, '&#39;');
+      }
+
+      // =========================================================================
+      // 12. EVENT LISTENERS WIRING
+      // =========================================================================
+      function bindEvents() {
+        // Tab switching
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // Date navigation bar
+        document.getElementById('btn-prev-day').addEventListener('click', () => stepDay(-1));
+        document.getElementById('btn-next-day').addEventListener('click', () => stepDay(1));
+        document.getElementById('btn-jump-today').addEventListener('click', jumpToToday);
+        document.getElementById('date-select').addEventListener('change', e => jumpToDate(e.target.value));
+
+        // "+ Day" custom calendar drawer
+        const drawer = document.getElementById('custom-date-drawer');
+        const dateInput = document.getElementById('custom-date-input');
+        document.getElementById('btn-add-day').addEventListener('click', () => {
+          dateInput.value = state.selectedDate || getLocalDateKey();
+          drawer.classList.toggle('hidden');
+        });
+        document.getElementById('btn-confirm-custom-date').addEventListener('click', () => {
+          if (dateInput.value) {
+            jumpToDate(dateInput.value);
+            drawer.classList.add('hidden');
+          }
+        });
+        document.getElementById('btn-cancel-custom-date').addEventListener('click', () => {
+          drawer.classList.add('hidden');
+        });
+
+        // Manual food entry toggle & submit
+        const mfForm = document.getElementById('manual-food-form');
+        document.getElementById('btn-manual-food-toggle').addEventListener('click', () => {
+          mfForm.classList.toggle('hidden');
+        });
+        document.getElementById('btn-cancel-manual-food').addEventListener('click', () => {
+          mfForm.classList.add('hidden');
+        });
+        mfForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const name = document.getElementById('mf-name').value.trim();
+          const gross = parseFloat(document.getElementById('mf-gross').value) || 0;
+          const protein = parseFloat(document.getElementById('mf-protein').value) || 0;
+          const fat = parseFloat(document.getElementById('mf-fat').value) || 0;
+          const carbs = parseFloat(document.getElementById('mf-carbs').value) || 0;
+          if (!name) return;
+
+          captureUndo(`Added "${name}"`);
+          ensureDayExists(state.selectedDate);
+          state.days[state.selectedDate].foods.push({
+            id: uid('food'),
+            updatedAt: Date.now(),
+            name,
+            grossKcal: gross,
+            netKcal: computeNetKcal(gross, protein, fat, carbs),
+            protein,
+            fat,
+            carbs,
+            micros: estimateMicrosFromMacros(name, gross, protein, fat, carbs)
+          });
+          mfForm.reset();
+          mfForm.classList.add('hidden');
+          saveState();
+          renderAll();
+          showStatus(`Added "${name}"`, { allowUndo: true });
+        });
+
+        // Food table actions (Save to Saved Meals / Delete)
+        document.getElementById('food-table-body').addEventListener('click', e => {
+          const saveBtn = e.target.closest('[data-save-food-idx]');
+          if (saveBtn) {
+            const idx = Number(saveBtn.dataset.saveFoodIdx);
+            saveFoodItemToRecipes(idx);
+            return;
+          }
+          const delBtn = e.target.closest('[data-del-food-idx]');
+          if (delBtn) {
+            const idx = Number(delBtn.dataset.delFoodIdx);
+            ensureDayExists(state.selectedDate);
+            const item = state.days[state.selectedDate].foods[idx];
+            if (!item) return;
+            captureUndo(`Deleted "${item.name}"`);
+            recordDeletedId(item.id);
+            state.days[state.selectedDate].foods.splice(idx, 1);
+            saveState();
+            renderAll();
+            showStatus(`Removed "${item.name}"`, { allowUndo: true });
+          }
+        });
+
+        // Manual exercise entry toggle & submit
+        const meForm = document.getElementById('manual-ex-form');
+        document.getElementById('btn-manual-ex-toggle').addEventListener('click', () => {
+          meForm.classList.toggle('hidden');
+        });
+        document.getElementById('btn-cancel-manual-ex').addEventListener('click', () => {
+          meForm.classList.add('hidden');
+        });
+        meForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const name = document.getElementById('me-name').value.trim();
+          const kcal = parseFloat(document.getElementById('me-kcal').value) || 0;
+          if (!name || kcal <= 0) return;
+
+          captureUndo(`Added "${name}"`);
+          ensureDayExists(state.selectedDate);
+          state.days[state.selectedDate].exercises.push({
+            id: uid('ex'),
+            updatedAt: Date.now(),
+            name,
+            kcal: Math.round(kcal)
+          });
+          meForm.reset();
+          meForm.classList.add('hidden');
+          saveState();
+          renderAll();
+          showStatus(`Unlocked +${Math.round(kcal)} kcal from "${name}"`, { allowUndo: true });
+        });
+
+        // Delete exercise
+        document.getElementById('exercise-list-body').addEventListener('click', e => {
+          const delBtn = e.target.closest('[data-del-ex-idx]');
+          if (!delBtn) return;
+          const idx = Number(delBtn.dataset.delExIdx);
+          ensureDayExists(state.selectedDate);
+          const item = state.days[state.selectedDate].exercises[idx];
+          if (!item) return;
+          captureUndo(`Removed "${item.name}"`);
+          recordDeletedId(item.id);
+          state.days[state.selectedDate].exercises.splice(idx, 1);
+          saveState();
+          renderAll();
+          showStatus(`Removed "${item.name}"`, { allowUndo: true });
+        });
+
+        // Bottom Quick-Add strip delegation
+        document.getElementById('quick-add-strip').addEventListener('click', e => {
+          const recBtn = e.target.closest('[data-quick-recipe-id]');
+          if (recBtn) {
+            addRecipeToCurrentDay(recBtn.dataset.quickRecipeId);
+            return;
+          }
+          const exBtn = e.target.closest('[data-quick-ex]');
+          if (exBtn) {
+            const [name, kcalStr] = exBtn.dataset.quickEx.split('|');
+            const kcal = Number(kcalStr) || 0;
+            captureUndo(`Added "${name}"`);
+            ensureDayExists(state.selectedDate);
+            state.days[state.selectedDate].exercises.push({ id: uid('ex'), updatedAt: Date.now(), name, kcal });
+            saveState();
+            renderAll();
+            showStatus(`Unlocked +${kcal} kcal (${name})`, { allowUndo: true });
+          }
+        });
+
+        // Saved Meals Modal open/close & search
+        const modalRecipes = document.getElementById('modal-recipes');
+        document.getElementById('btn-open-recipes').addEventListener('click', () => {
+          editingRecipeId = null;
+          renderSavedMealsModal();
+          modalRecipes.classList.remove('hidden');
+        });
+        document.getElementById('btn-close-recipes').addEventListener('click', () => {
+          editingRecipeId = null;
+          modalRecipes.classList.add('hidden');
+        });
+        modalRecipes.addEventListener('click', e => {
+          if (e.target === modalRecipes) {
+            editingRecipeId = null;
+            modalRecipes.classList.add('hidden');
+          }
+        });
+        document.getElementById('recipe-search-input').addEventListener('input', e => {
+          recipeSearchQuery = e.target.value;
+          renderSavedMealsModal();
+        });
+
+        // Saved Meals Modal card actions (+ Add, ✏️ Edit, Save Changes, Cancel, 🗑️ Remove)
+        document.getElementById('saved-meals-list').addEventListener('click', e => {
+          const addBtn = e.target.closest('[data-add-recipe]');
+          if (addBtn) {
+            addRecipeToCurrentDay(addBtn.dataset.addRecipe);
+            modalRecipes.classList.add('hidden');
+            return;
+          }
+          const editBtn = e.target.closest('[data-edit-recipe]');
+          if (editBtn) {
+            editingRecipeId = editBtn.dataset.editRecipe;
+            renderSavedMealsModal();
+            return;
+          }
+          const cancelEditBtn = e.target.closest('[data-cancel-edit-recipe]');
+          if (cancelEditBtn) {
+            editingRecipeId = null;
+            renderSavedMealsModal();
+            return;
+          }
+          const saveEditBtn = e.target.closest('[data-save-edit-recipe]');
+          if (saveEditBtn) {
+            saveEditedRecipe(saveEditBtn.dataset.saveEditRecipe);
+            return;
+          }
+          const removeBtn = e.target.closest('[data-remove-recipe]');
+          if (removeBtn) {
+            removeRecipe(removeBtn.dataset.removeRecipe);
+          }
+        });
+
+        // Add New Meal / Combination Form inside Saved Meals Modal
+        document.getElementById('new-recipe-form').addEventListener('submit', e => {
+          e.preventDefault();
+          const name = document.getElementById('nr-name').value.trim();
+          const shortLabel = document.getElementById('nr-short').value.trim() || name.slice(0, 18);
+          const gross = parseFloat(document.getElementById('nr-gross').value) || 0;
+          const protein = parseFloat(document.getElementById('nr-protein').value) || 0;
+          const fat = parseFloat(document.getElementById('nr-fat').value) || 0;
+          const carbs = parseFloat(document.getElementById('nr-carbs').value) || 0;
+          const rawNet = document.getElementById('nr-net').value;
+          const net = rawNet !== '' && !isNaN(parseFloat(rawNet))
+            ? parseFloat(rawNet)
+            : computeNetKcal(gross, protein, fat, carbs);
+          const notes = document.getElementById('nr-notes').value.trim();
+
+          if (!name) return;
+          captureUndo(`Created "${shortLabel}"`);
+          state.recipes.unshift({
+            id: uid('rec'),
+            updatedAt: Date.now(),
+            name,
+            shortLabel,
+            grossKcal: Math.round(gross * 10) / 10,
+            netKcal: Math.round(net * 10) / 10,
+            protein: Math.round(protein * 10) / 10,
+            fat: Math.round(fat * 10) / 10,
+            carbs: Math.round(carbs * 10) / 10,
+            notes,
+            micros: estimateMicrosFromMacros(name, gross, protein, fat, carbs)
+          });
+
+          e.target.reset();
+          saveState();
+          renderSavedMealsModal();
+          renderQuickAddStrip();
+          showStatus(`Saved "${shortLabel}" to Saved Meals`, { allowUndo: true });
+        });
+
+        // Micronutrients Tab controls
+        document.querySelectorAll('.micro-scope-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            microScope = btn.dataset.microScope;
+            renderMicronutrientsTab();
+          });
+        });
+        document.getElementById('toggle-supp-stack').addEventListener('change', e => {
+          state.settings.suppStackEnabled = e.target.checked;
+          state.settings.settingsUpdatedAt = Date.now();
+          saveState();
+          renderMicronutrientsTab();
+        });
+
+        // Chat box submit, retry, undo, dismiss
+        document.getElementById('chat-form').addEventListener('submit', e => {
+          e.preventDefault();
+          const val = document.getElementById('chat-input').value;
+          handleChatSubmit(val);
+        });
+        document.getElementById('btn-retry-chat').addEventListener('click', () => {
+          const currentVal = document.getElementById('chat-input').value.trim() || lastFailedPrompt;
+          if (currentVal) handleChatSubmit(currentVal);
+        });
+        document.getElementById('btn-undo-action').addEventListener('click', performUndo);
+        document.getElementById('btn-dismiss-status').addEventListener('click', hideStatus);
+
+        // Settings & Sync Modal
+        const modalSettings = document.getElementById('modal-settings');
+        document.getElementById('btn-open-settings').addEventListener('click', () => {
+          document.getElementById('settings-api-key').value = getActiveApiKey();
+          document.getElementById('settings-model').value = state.settings.model || 'gemini-3-flash-preview';
+          document.getElementById('settings-base-kcal').value = getBaseCapacityKcal();
+          document.getElementById('settings-gist-token').value = state.settings.gistToken || '';
+          document.getElementById('settings-gist-id').value = state.settings.gistId || '';
+          document.getElementById('settings-hosted-url').value = state.settings.hostedUrl || DEFAULT_HOSTED_URL;
+          document.getElementById('settings-auto-save-file').checked = !!state.settings.autoSaveLinkedFile;
+          updateFsHandleStatusUI();
+          modalSettings.classList.remove('hidden');
+        });
+        document.getElementById('btn-close-settings').addEventListener('click', () => {
+          modalSettings.classList.add('hidden');
+        });
+        modalSettings.addEventListener('click', e => {
+          if (e.target === modalSettings) modalSettings.classList.add('hidden');
+        });
+        document.getElementById('btn-toggle-key-vis').addEventListener('click', e => {
+          const inp = document.getElementById('settings-api-key');
+          if (inp.type === 'password') {
+            inp.type = 'text';
+            e.target.textContent = '🙈 Hide';
+          } else {
+            inp.type = 'password';
+            e.target.textContent = '👁️ Show';
+          }
+        });
+        document.getElementById('btn-test-api-key').addEventListener('click', testGeminiApiKey);
+        document.getElementById('btn-save-settings').addEventListener('click', () => {
+          state.settings.apiKey = document.getElementById('settings-api-key').value.trim();
+          state.settings.model = document.getElementById('settings-model').value;
+          const parsedBase = parseInt(document.getElementById('settings-base-kcal').value, 10);
+          if (!isNaN(parsedBase) && parsedBase >= 500) {
+            state.settings.baseKcal = parsedBase;
+          }
+          state.settings.gistToken = document.getElementById('settings-gist-token').value.trim();
+          state.settings.gistId = document.getElementById('settings-gist-id').value.trim();
+          state.settings.hostedUrl = document.getElementById('settings-hosted-url').value.trim() || DEFAULT_HOSTED_URL;
+          state.settings.settingsUpdatedAt = Date.now();
+          state.settings.autoSaveLinkedFile = document.getElementById('settings-auto-save-file').checked;
+          saveState();
+          renderAll();
+          modalSettings.classList.add('hidden');
+          showStatus('Settings saved to canonical storage.');
+        });
+        document.getElementById('btn-gist-push').addEventListener('click', () => {
+          state.settings.gistToken = document.getElementById('settings-gist-token').value.trim();
+          state.settings.gistId = document.getElementById('settings-gist-id').value.trim();
+          state.settings.hostedUrl = document.getElementById('settings-hosted-url').value.trim() || DEFAULT_HOSTED_URL;
+          saveState(false);
+          pushToGithubGist(false);
+        });
+        document.getElementById('btn-gist-pull').addEventListener('click', () => {
+          state.settings.gistToken = document.getElementById('settings-gist-token').value.trim();
+          state.settings.gistId = document.getElementById('settings-gist-id').value.trim();
+          state.settings.hostedUrl = document.getElementById('settings-hosted-url').value.trim() || DEFAULT_HOSTED_URL;
+          saveState(false);
+          pullFromGithubGist({ silent: false });
+        });
+        document.getElementById('btn-copy-sync-link').addEventListener('click', () => copyPairingLink(true));
+        document.getElementById('btn-copy-pair-link').addEventListener('click', () => copyPairingLink(false));
+        document.getElementById('btn-save-html-copy').addEventListener('click', downloadStandaloneHtmlCopy);
+
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `daily_energy_buckets_${getLocalDateKey()}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        });
+
+        document.getElementById('btn-header-save-copy').addEventListener('click', () => {
+          saveAppToApplicationsFolder({ silentAuto: false });
+        });
+        document.getElementById('btn-choose-apps-file').addEventListener('click', async () => {
+          const h = await promptAndLinkApplicationsFile();
+          if (h) {
+            await saveAppToApplicationsFolder({ silentAuto: false });
+          }
+        });
+        document.getElementById('btn-clear-apps-file').addEventListener('click', async () => {
+          await clearPersistedFileHandle();
+          showStatus('Unlinked /Applications target file.');
+        });
+        window.addEventListener('deb-native-saved', e => {
+          showStatus(`✅ Saved self-contained HTML snapshot (${e.detail || 'daily_energy_buckets.html'}).`);
+        });
+
+        document.getElementById('input-import-json').addEventListener('change', e => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result || '{}'));
+              if (!parsed || typeof parsed !== 'object' || !parsed.days) {
+                throw new Error('Invalid backup JSON');
+              }
+              captureUndo('Imported JSON backup');
+              state.days = Object.assign({}, state.days, parsed.days);
+              if (Array.isArray(parsed.recipes) && parsed.recipes.length > 0) {
+                state.recipes = parsed.recipes;
+              }
+              if (parsed.settings && typeof parsed.settings === 'object') {
+                state.settings = Object.assign({}, state.settings, parsed.settings);
+              }
+              ensureDayExists(state.selectedDate);
+              saveState();
+              renderAll();
+              showStatus('Imported JSON backup successfully.', { allowUndo: true });
+            } catch (err) {
+              showStatus(`Import failed: ${err.message}`, { isError: true });
+            } finally {
+              e.target.value = '';
+            }
+          };
+          reader.readAsText(file);
+        });
+      }
+
+      // =========================================================================
+      // 13. BOOTSTRAP APPLICATION
+      // =========================================================================
+      loadAndMigrateState();
+      loadPersistedFileHandle();
+      bindEvents();
+      initDraftPersistence();
+      initVisualViewportDock();
+      renderAll();
+
+      // Automatic two-way Gist pull on startup and when returning to the app
+      if (pairedFromSyncLink) {
+        autoPullFromGithubGist(true);
+        showStatus('📱 Paired phone settings! Pulling your logs from GitHub Gist...');
+      } else {
+        autoPullFromGithubGist(true);
+      }
+      window.addEventListener('focus', () => autoPullFromGithubGist(false));
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          autoPullFromGithubGist(false);
+        }
+      });
+
+      // Register PWA service worker when hosted over HTTPS / localhost
+      if ('serviceWorker' in navigator && window.isSecureContext &&
+          (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    })();
+  </script>
+</body>
+</html>
