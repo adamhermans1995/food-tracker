@@ -1117,6 +1117,7 @@
       let activeTab = 'buckets';
       let microScope = 'day';
       let editingRecipeId = null;
+      let recipeDrafts = {};
       let editingSupplementId = null;
       let recipeSearchQuery = '';
       let undoSnapshot = null;
@@ -2054,6 +2055,212 @@
         strip.innerHTML = recipeChips + exChips;
       }
 
+      function parseIngredientsList(notes) {
+        if (!notes) return [];
+        return String(notes)
+          .split(/[,+\n]+/)
+          .map(s => s.trim())
+          .filter(Boolean);
+      }
+
+      function getOrInitRecipeDraft(recipe) {
+        if (!recipeDrafts[recipe.id]) {
+          recipeDrafts[recipe.id] = {
+            name: recipe.name || '',
+            shortLabel: recipe.shortLabel || '',
+            grossKcal: Number(recipe.grossKcal) || 0,
+            netKcal: recipe.netKcal !== undefined ? Number(recipe.netKcal) : computeNetKcal(recipe.grossKcal, recipe.protein, recipe.fat, recipe.carbs),
+            protein: Number(recipe.protein) || 0,
+            fat: Number(recipe.fat) || 0,
+            carbs: Number(recipe.carbs) || 0,
+            ingredients: parseIngredientsList(recipe.notes),
+            micros: recipe.micros ? JSON.parse(JSON.stringify(recipe.micros)) : null,
+            aiStatus: '',
+            aiIsError: false
+          };
+        }
+        return recipeDrafts[recipe.id];
+      }
+
+      function syncRecipeDraftInputsFromDom(recipeId) {
+        const draft = recipeDrafts[recipeId];
+        if (!draft) return;
+        const nameEl = document.getElementById(`edit-name-${recipeId}`);
+        const shortEl = document.getElementById(`edit-short-${recipeId}`);
+        const grossEl = document.getElementById(`edit-gross-${recipeId}`);
+        const netEl = document.getElementById(`edit-net-${recipeId}`);
+        const proEl = document.getElementById(`edit-protein-${recipeId}`);
+        const fatEl = document.getElementById(`edit-fat-${recipeId}`);
+        const carbEl = document.getElementById(`edit-carbs-${recipeId}`);
+        if (nameEl) draft.name = nameEl.value;
+        if (shortEl) draft.shortLabel = shortEl.value;
+        if (grossEl) draft.grossKcal = parseFloat(grossEl.value) || 0;
+        if (netEl) draft.netKcal = parseFloat(netEl.value) || 0;
+        if (proEl) draft.protein = parseFloat(proEl.value) || 0;
+        if (fatEl) draft.fat = parseFloat(fatEl.value) || 0;
+        if (carbEl) draft.carbs = parseFloat(carbEl.value) || 0;
+      }
+
+      async function callGeminiRecipeAssistant(recipeId, userPrompt) {
+        const apiKey = getActiveApiKey();
+        if (!apiKey) throw new Error('NO_API_KEY');
+        const recipe = state.recipes.find(r => r.id === recipeId);
+        if (!recipe) throw new Error('Saved meal not found');
+        const draft = getOrInitRecipeDraft(recipe);
+
+        const systemInstruction = `You are the NZ recipe & nutrition calculator for "Daily Energy Buckets".
+The user is editing a saved meal/recipe. They may ask to add, remove, swap, or resize ingredients, or simply recalculate macro & micronutrient totals for the current ingredient list.
+
+Rules:
+1. Return the FULL updated "ingredients" array (concise readable strings like "2 scoops NZProtein pea isolate", "100g baby spinach").
+2. Compute accurate NZ nutritional totals across ALL ingredients in the returned list (e.g., Vogel's bread, Anchor trim milk, Zespri kiwifruit, NZ hot-smoked salmon, NZProtein pea isolate).
+3. Compute Thermic Effect of Food (TEF): ~25% of protein kcal, ~3% of fat kcal, ~8% of carbs kcal. netKcal = grossKcal - TEF.
+4. Account for spinach oxalates (discount spinach calcium absorption by 90%).
+5. Return ONLY valid JSON matching the exact schema.
+
+Current Recipe:
+${JSON.stringify({
+  name: draft.name,
+  shortLabel: draft.shortLabel,
+  ingredients: draft.ingredients,
+  currentTotals: {
+    grossKcal: draft.grossKcal,
+    netKcal: draft.netKcal,
+    protein: draft.protein,
+    fat: draft.fat,
+    carbs: draft.carbs
+  }
+})}`;
+
+        const payload = {
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                replySummary: { type: 'STRING' },
+                name: { type: 'STRING' },
+                shortLabel: { type: 'STRING' },
+                ingredients: { type: 'ARRAY', items: { type: 'STRING' } },
+                grossKcal: { type: 'NUMBER' },
+                netKcal: { type: 'NUMBER' },
+                protein: { type: 'NUMBER' },
+                fat: { type: 'NUMBER' },
+                carbs: { type: 'NUMBER' },
+                micros: {
+                  type: 'OBJECT',
+                  properties: {
+                    calcium: { type: 'NUMBER' },
+                    potassium: { type: 'NUMBER' },
+                    magnesium: { type: 'NUMBER' },
+                    zinc: { type: 'NUMBER' },
+                    iodine: { type: 'NUMBER' },
+                    omega3: { type: 'NUMBER' },
+                    b12: { type: 'NUMBER' },
+                    iron: { type: 'NUMBER' },
+                    fibre: { type: 'NUMBER' },
+                    sodium: { type: 'NUMBER' }
+                  }
+                }
+              },
+              required: ['replySummary', 'ingredients', 'grossKcal', 'netKcal', 'protein', 'fat', 'carbs']
+            }
+          }
+        };
+
+        const preferredModel = (state.settings && state.settings.model) || GEMINI_MODELS[0];
+        const modelQueue = [preferredModel, ...GEMINI_MODELS.filter(m => m !== preferredModel)];
+        let lastErr = null;
+
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          const model = modelQueue[Math.min(attempt - 1, modelQueue.length - 1)];
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          try {
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            if (!res.ok) {
+              const errBody = await res.text();
+              throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 120)}`);
+            }
+            const data = await res.json();
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawText) throw new Error('Empty response from Gemini');
+            return JSON.parse(rawText);
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        throw lastErr || new Error('Request failed');
+      }
+
+      async function handleRecipeAiRecalc(recipeId, customPrompt) {
+        const recipe = state.recipes.find(r => r.id === recipeId);
+        if (!recipe) return;
+        syncRecipeDraftInputsFromDom(recipeId);
+        const draft = getOrInitRecipeDraft(recipe);
+
+        const inputEl = document.getElementById(`recipe-ai-input-${recipeId}`);
+        const promptText = (customPrompt !== undefined ? customPrompt : (inputEl?.value || '')).trim()
+          || (draft.ingredients.length > 0
+            ? `Recalculate exact NZ macro, net TEF kcal, and micronutrient totals for these ingredients: ${draft.ingredients.join(', ')}`
+            : '');
+        if (!promptText) return;
+
+        draft.aiStatus = 'Calculating macros & NZ micronutrients...';
+        draft.aiIsError = false;
+        const statusEl = document.getElementById(`recipe-ai-status-${recipeId}`);
+        const btnEl = document.querySelector(`[data-recipe-ai-submit="${CSS.escape(recipeId)}"]`);
+        if (statusEl) {
+          statusEl.textContent = draft.aiStatus;
+          statusEl.className = 'text-[11px] font-semibold text-sky-700 mt-1';
+        }
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.classList.add('opacity-60');
+        }
+
+        try {
+          const result = await callGeminiRecipeAssistant(recipeId, promptText);
+          if (Array.isArray(result.ingredients)) {
+            draft.ingredients = result.ingredients.map(s => String(s || '').trim()).filter(Boolean);
+          }
+          if (result.name && result.name.trim()) draft.name = result.name.trim();
+          if (result.shortLabel && result.shortLabel.trim()) draft.shortLabel = result.shortLabel.trim();
+          draft.grossKcal = Math.round((Number(result.grossKcal) || 0) * 10) / 10;
+          draft.protein = Math.round((Number(result.protein) || 0) * 10) / 10;
+          draft.fat = Math.round((Number(result.fat) || 0) * 10) / 10;
+          draft.carbs = Math.round((Number(result.carbs) || 0) * 10) / 10;
+          draft.netKcal = result.netKcal !== undefined
+            ? Math.round((Number(result.netKcal) || 0) * 10) / 10
+            : computeNetKcal(draft.grossKcal, draft.protein, draft.fat, draft.carbs);
+          if (result.micros && typeof result.micros === 'object') {
+            draft.micros = result.micros;
+          }
+          draft.aiStatus = `✨ ${result.replySummary || 'Updated ingredients and recalculated totals.'}`;
+          draft.aiIsError = false;
+          renderSavedMealsModal();
+        } catch (err) {
+          draft.aiStatus = err.message === 'NO_API_KEY'
+            ? 'Add your Gemini API key in ⚙️ Sync to recalculate with AI.'
+            : `AI error: ${err.message}`;
+          draft.aiIsError = true;
+          if (statusEl) {
+            statusEl.textContent = draft.aiStatus;
+            statusEl.className = 'text-[11px] font-semibold text-red-600 mt-1';
+          }
+        } finally {
+          if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.classList.remove('opacity-60');
+          }
+        }
+      }
+
       function renderSavedMealsModal() {
         const listEl = document.getElementById('saved-meals-list');
         const q = recipeSearchQuery.trim().toLowerCase();
@@ -2080,8 +2287,20 @@
           const isEditing = editingRecipeId === r.id;
 
           if (isEditing) {
+            const draft = getOrInitRecipeDraft(r);
+            const chipsHtml = draft.ingredients.length > 0
+              ? draft.ingredients.map((ing, i) => `
+                  <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-800">
+                    <span>${escapeHtml(ing)}</span>
+                    <button type="button" data-remove-ing-recipe="${r.id}" data-remove-ing-idx="${i}"
+                      class="w-4 h-4 rounded-full hover:bg-red-50 text-slate-400 hover:text-red-600 font-bold leading-none flex items-center justify-center"
+                      title="Remove ingredient">×</button>
+                  </span>
+                `).join('')
+              : `<span class="text-[11px] text-slate-400 italic">No ingredients listed yet. Add one below or via AI chat.</span>`;
+
             return `
-              <div class="p-3.5 rounded-xl bg-sky-50/60 border-2 border-sky-400 space-y-2.5" data-recipe-card="${r.id}">
+              <div class="p-3.5 rounded-xl bg-sky-50/60 border-2 border-sky-400 space-y-3" data-recipe-card="${r.id}">
                 <div class="flex items-center justify-between">
                   <span class="text-[11px] font-extrabold uppercase tracking-wider text-sky-700">✏️ Editing Saved Meal</span>
                   <span class="text-[11px] text-slate-500">ID: ${escapeHtml(r.id)}</span>
@@ -2089,46 +2308,79 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Meal Name</label>
-                    <input type="text" id="edit-name-${r.id}" value="${escapeAttr(r.name)}"
+                    <input type="text" id="edit-name-${r.id}" value="${escapeAttr(draft.name)}"
                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900" />
                   </div>
                   <div>
                     <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Quick-Add Short Label</label>
-                    <input type="text" id="edit-short-${r.id}" value="${escapeAttr(r.shortLabel || '')}"
+                    <input type="text" id="edit-short-${r.id}" value="${escapeAttr(draft.shortLabel)}"
                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900" />
                   </div>
                 </div>
+
+                <!-- Manual Ingredients / Constituents Editor -->
+                <div class="p-2.5 rounded-lg bg-white/80 border border-sky-200 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <label class="text-[11px] font-bold text-slate-700">Ingredients / Constituents (${draft.ingredients.length})</label>
+                    <button type="button" data-recipe-ai-recalc="${r.id}"
+                      class="text-[11px] font-bold text-sky-700 hover:text-sky-900">
+                      ↻ Recalculate totals
+                    </button>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${chipsHtml}
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <input type="text" id="add-ing-input-${r.id}" placeholder="Add ingredient (e.g. '1 banana' or '15g chia seeds')..."
+                      class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium" />
+                    <button type="button" data-add-ing-recipe="${r.id}"
+                      class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shrink-0">
+                      + Add
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Inline AI Chat Box to edit ingredients & recalculate macro/micro totals -->
+                <div class="p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+                  <label class="block text-[11px] font-bold text-emerald-800">✨ AI Ingredient & Macro/Micro Recalculator</label>
+                  <div class="flex items-center gap-1.5">
+                    <input type="text" id="recipe-ai-input-${r.id}"
+                      placeholder="e.g. 'add 1 banana, swap soy milk for 250ml trim milk & recalculate'..."
+                      class="flex-1 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs font-medium" />
+                    <button type="button" data-recipe-ai-submit="${r.id}"
+                      class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0">
+                      ✨ Apply
+                    </button>
+                  </div>
+                  <div id="recipe-ai-status-${r.id}" class="text-[11px] font-semibold ${draft.aiIsError ? 'text-red-600' : 'text-emerald-700'} ${draft.aiStatus ? '' : 'hidden'}">${escapeHtml(draft.aiStatus || '')}</div>
+                </div>
+
                 <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   <div>
                     <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Gross kcal</label>
-                    <input type="number" step="0.1" id="edit-gross-${r.id}" value="${gross}"
+                    <input type="number" step="0.1" id="edit-gross-${r.id}" value="${draft.grossKcal}"
                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
                   </div>
                   <div>
                     <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Net kcal</label>
-                    <input type="number" step="0.1" id="edit-net-${r.id}" value="${net}"
+                    <input type="number" step="0.1" id="edit-net-${r.id}" value="${draft.netKcal}"
                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
                   </div>
                   <div>
                     <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Protein (g)</label>
-                    <input type="number" step="0.1" id="edit-protein-${r.id}" value="${Number(r.protein || 0)}"
+                    <input type="number" step="0.1" id="edit-protein-${r.id}" value="${draft.protein}"
                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
                   </div>
                   <div>
                     <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Fat (g)</label>
-                    <input type="number" step="0.1" id="edit-fat-${r.id}" value="${Number(r.fat || 0)}"
+                    <input type="number" step="0.1" id="edit-fat-${r.id}" value="${draft.fat}"
                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
                   </div>
                   <div>
                     <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Carbs (g)</label>
-                    <input type="number" step="0.1" id="edit-carbs-${r.id}" value="${Number(r.carbs || 0)}"
+                    <input type="number" step="0.1" id="edit-carbs-${r.id}" value="${draft.carbs}"
                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
                   </div>
-                </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Ingredients / Portion Notes</label>
-                  <input type="text" id="edit-notes-${r.id}" value="${escapeAttr(r.notes || '')}"
-                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium" />
                 </div>
                 <div class="flex items-center justify-end gap-2 pt-1">
                   <button type="button" data-cancel-edit-recipe="${r.id}"
@@ -2208,25 +2460,33 @@
         const idx = state.recipes.findIndex(r => r.id === recipeId);
         if (idx === -1) return;
 
-        const nameVal = (document.getElementById(`edit-name-${recipeId}`).value || '').trim();
+        syncRecipeDraftInputsFromDom(recipeId);
+        const existing = state.recipes[idx];
+        const draft = recipeDrafts[recipeId] || getOrInitRecipeDraft(existing);
+
+        const nameVal = (draft.name || '').trim();
         if (!nameVal) return;
 
-        const shortVal = (document.getElementById(`edit-short-${recipeId}`).value || '').trim() || nameVal.slice(0, 18);
-        const grossVal = parseFloat(document.getElementById(`edit-gross-${recipeId}`).value) || 0;
-        const proteinVal = parseFloat(document.getElementById(`edit-protein-${recipeId}`).value) || 0;
-        const fatVal = parseFloat(document.getElementById(`edit-fat-${recipeId}`).value) || 0;
-        const carbsVal = parseFloat(document.getElementById(`edit-carbs-${recipeId}`).value) || 0;
-        const rawNet = document.getElementById(`edit-net-${recipeId}`).value;
+        const shortVal = (draft.shortLabel || '').trim() || nameVal.slice(0, 18);
+        const grossVal = Number(draft.grossKcal) || 0;
+        const proteinVal = Number(draft.protein) || 0;
+        const fatVal = Number(draft.fat) || 0;
+        const carbsVal = Number(draft.carbs) || 0;
+        const netEl = document.getElementById(`edit-net-${recipeId}`);
+        const rawNet = netEl ? netEl.value : String(draft.netKcal ?? '');
         const netVal = rawNet !== '' && !isNaN(parseFloat(rawNet))
           ? parseFloat(rawNet)
           : computeNetKcal(grossVal, proteinVal, fatVal, carbsVal);
-        const notesVal = (document.getElementById(`edit-notes-${recipeId}`).value || '').trim();
+        const notesVal = Array.isArray(draft.ingredients) ? draft.ingredients.join(', ') : (existing.notes || '');
 
-        const existing = state.recipes[idx];
-        const ratio = (existing.grossKcal && existing.grossKcal > 0) ? (grossVal / existing.grossKcal) : 1;
-        let updatedMicros = existing.micros
-          ? Object.fromEntries(Object.entries(existing.micros).map(([k, v]) => [k, Math.round((Number(v) || 0) * ratio * 10) / 10]))
-          : estimateMicrosFromMacros(nameVal, grossVal, proteinVal, fatVal, carbsVal);
+        let updatedMicros = draft.micros && typeof draft.micros === 'object'
+          ? draft.micros
+          : (() => {
+              const ratio = (existing.grossKcal && existing.grossKcal > 0) ? (grossVal / existing.grossKcal) : 1;
+              return existing.micros
+                ? Object.fromEntries(Object.entries(existing.micros).map(([k, v]) => [k, Math.round((Number(v) || 0) * ratio * 10) / 10]))
+                : estimateMicrosFromMacros(nameVal, grossVal, proteinVal, fatVal, carbsVal);
+            })();
 
         state.recipes[idx] = {
           ...existing,
@@ -2242,6 +2502,7 @@
           micros: updatedMicros
         };
 
+        delete recipeDrafts[recipeId];
         editingRecipeId = null;
         saveState();
         renderSavedMealsModal();
@@ -3618,12 +3879,56 @@ ${JSON.stringify(logContext)}`;
           }
           const editBtn = e.target.closest('[data-edit-recipe]');
           if (editBtn) {
-            editingRecipeId = editBtn.dataset.editRecipe;
+            const rid = editBtn.dataset.editRecipe;
+            delete recipeDrafts[rid];
+            editingRecipeId = rid;
             renderSavedMealsModal();
+            return;
+          }
+          const addIngBtn = e.target.closest('[data-add-ing-recipe]');
+          if (addIngBtn) {
+            const rid = addIngBtn.dataset.addIngRecipe;
+            const rec = state.recipes.find(r => r.id === rid);
+            if (!rec) return;
+            syncRecipeDraftInputsFromDom(rid);
+            const draft = getOrInitRecipeDraft(rec);
+            const inp = document.getElementById(`add-ing-input-${rid}`);
+            const val = (inp?.value || '').trim();
+            if (!val) return;
+            draft.ingredients.push(val);
+            draft.aiStatus = 'Added ingredient — tap ↻ Recalculate totals to update macros & micros.';
+            draft.aiIsError = false;
+            renderSavedMealsModal();
+            requestAnimationFrame(() => document.getElementById(`add-ing-input-${rid}`)?.focus());
+            return;
+          }
+          const remIngBtn = e.target.closest('[data-remove-ing-recipe]');
+          if (remIngBtn) {
+            const rid = remIngBtn.dataset.removeIngRecipe;
+            const ingIdx = Number(remIngBtn.dataset.removeIngIdx);
+            const rec = state.recipes.find(r => r.id === rid);
+            if (!rec) return;
+            syncRecipeDraftInputsFromDom(rid);
+            const draft = getOrInitRecipeDraft(rec);
+            draft.ingredients.splice(ingIdx, 1);
+            draft.aiStatus = 'Removed ingredient — tap ↻ Recalculate totals to update macros & micros.';
+            draft.aiIsError = false;
+            renderSavedMealsModal();
+            return;
+          }
+          const aiSubmitBtn = e.target.closest('[data-recipe-ai-submit]');
+          if (aiSubmitBtn) {
+            handleRecipeAiRecalc(aiSubmitBtn.dataset.recipeAiSubmit);
+            return;
+          }
+          const aiRecalcBtn = e.target.closest('[data-recipe-ai-recalc]');
+          if (aiRecalcBtn) {
+            handleRecipeAiRecalc(aiRecalcBtn.dataset.recipeAiRecalc, '');
             return;
           }
           const cancelEditBtn = e.target.closest('[data-cancel-edit-recipe]');
           if (cancelEditBtn) {
+            delete recipeDrafts[cancelEditBtn.dataset.cancelEditRecipe];
             editingRecipeId = null;
             renderSavedMealsModal();
             return;
@@ -3636,6 +3941,19 @@ ${JSON.stringify(logContext)}`;
           const removeBtn = e.target.closest('[data-remove-recipe]');
           if (removeBtn) {
             removeRecipe(removeBtn.dataset.removeRecipe);
+          }
+        });
+
+        document.getElementById('saved-meals-list').addEventListener('keydown', e => {
+          if (e.key !== 'Enter') return;
+          if (e.target.id && e.target.id.startsWith('add-ing-input-')) {
+            e.preventDefault();
+            const rid = e.target.id.slice('add-ing-input-'.length);
+            document.querySelector(`[data-add-ing-recipe="${CSS.escape(rid)}"]`)?.click();
+          } else if (e.target.id && e.target.id.startsWith('recipe-ai-input-')) {
+            e.preventDefault();
+            const rid = e.target.id.slice('recipe-ai-input-'.length);
+            handleRecipeAiRecalc(rid);
           }
         });
 
